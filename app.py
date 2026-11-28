@@ -20,6 +20,146 @@ from rules_engine import (
 )
 from generator import generate_single_employee_file, generate_zip_bundle
 
+# === EQUISPARTA_WISMILAK_APP_THEME ===
+def _apply_wismilak_ui_theme():
+    st.markdown(
+        """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        html, body, [class*="css"] {
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+        }
+
+        .stApp {
+            background: radial-gradient(circle at top right, #FBF8F2 0%, #F7F4EE 55%, #EFE9DD 100%);
+            color: #14161A;
+        }
+
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #580C14 0%, #3E070D 100%);
+            border-right: 3px solid #C5983E;
+        }
+
+        [data-testid="stSidebar"] * {
+            color: #F7F4EE !important;
+        }
+
+        [data-testid="stSidebar"] .stRadio > div {
+            gap: 6px;
+        }
+
+        [data-testid="stSidebar"] .stRadio label {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(238, 214, 158, 0.25);
+            border-radius: 10px;
+            padding: 8px 12px;
+            transition: all 0.2s ease;
+        }
+
+        [data-testid="stSidebar"] .stRadio label:hover {
+            background: rgba(168, 22, 38, 0.75);
+            border-color: #C5983E;
+        }
+
+        .eq-hero-banner {
+            background: linear-gradient(120deg, #580C14 0%, #7C111D 62%, #A81626 100%);
+            border: 1px solid #C5983E;
+            border-bottom: 5px solid #C5983E;
+            border-radius: 18px;
+            padding: 22px 26px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 24px rgba(88, 12, 20, 0.14);
+        }
+
+        .eq-hero-title {
+            color: #FFFFFF;
+            font-size: 1.65rem;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            margin: 0 0 6px 0;
+        }
+
+        .eq-hero-sub {
+            color: #EED69E;
+            font-size: 0.95rem;
+            font-weight: 500;
+            margin: 0;
+        }
+
+        .eq-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .eq-kpi-card {
+            background: #FFFFFF;
+            border: 1px solid #D6CEC0;
+            border-top: 5px solid #A81626;
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 6px 16px rgba(20, 22, 26, 0.05);
+        }
+
+        .eq-kpi-label {
+            color: #555C68;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 6px;
+        }
+
+        .eq-kpi-value {
+            color: #580C14;
+            font-size: 1.8rem;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        [data-testid="stDataFrame"], .stDataFrame {
+            border: 1px solid #D6CEC0 !important;
+            border-radius: 14px !important;
+            overflow: hidden !important;
+            box-shadow: 0 6px 18px rgba(20, 22, 26, 0.05) !important;
+        }
+
+        .stButton > button, .stDownloadButton > button {
+            background: linear-gradient(135deg, #A81626 0%, #580C14 100%) !important;
+            color: #FFFFFF !important;
+            border: 1.5px solid #C5983E !important;
+            border-radius: 10px !important;
+            font-weight: 700 !important;
+            padding: 0.55rem 1.1rem !important;
+            box-shadow: 0 4px 12px rgba(88, 12, 20, 0.18) !important;
+            transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+        }
+
+        .stButton > button:hover, .stDownloadButton > button:hover {
+            transform: translateY(-1px) !important;
+            box-shadow: 0 7px 16px rgba(88, 12, 20, 0.25) !important;
+            border-color: #EED69E !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+def _render_wismilak_header(title: str = "EQUISPARTA  ?  REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Tema Editorial Wismilak  ?  Monitoring Kehadiran, Lembur & Status Tim"):
+    _apply_wismilak_ui_theme()
+    st.markdown(f"""
+        <div class="eq-hero-banner">
+            <div class="eq-hero-title">{title}</div>
+            <div class="eq-hero-sub">{subtitle}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+# === END_EQUISPARTA_WISMILAK_APP_THEME ===
+
+
 # === EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
 def _load_wismilak_font(size: int, bold: bool = False):
     from PIL import ImageFont as _ImageFont
