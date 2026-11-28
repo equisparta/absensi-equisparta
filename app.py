@@ -20,6 +20,26 @@ from rules_engine import (
 )
 from generator import generate_single_employee_file, generate_zip_bundle
 
+# === EQUISPARTA_SC_ABSEN_ONLY_NO_PREVIEW ===
+def _sc_force_absen_only_payload(payload):
+    """Bersihkan data lembur & nonaktifkan mode preview pada payload Sales Coordinator."""
+    if isinstance(payload, dict):
+        cleaned = {}
+        for k, v in payload.items():
+            kl = str(k).lower()
+            if "preview" in kl:
+                cleaned[k] = False
+            elif any(tok in kl for tok in ("lembur", "overtime", "spl")):
+                cleaned[k] = [] if isinstance(v, (list, tuple)) else (0 if isinstance(v, (int, float)) else None)
+            else:
+                cleaned[k] = _sc_force_absen_only_payload(v)
+        return cleaned
+    if isinstance(payload, list):
+        return [_sc_force_absen_only_payload(x) for x in payload]
+    return payload
+# === END_EQUISPARTA_SC_ABSEN_ONLY_NO_PREVIEW ===
+
+
 # === EQUISPARTA_KEGIATAN_LIMIT_UI ===
 def _sanitize_kegiatan_10w_70c(text: str, max_words: int = 10, max_chars: int = 70) -> str:
     import re as _re
@@ -745,7 +765,7 @@ def _render_spv_preview_editor(employees_list, records_obj):
 
 def render_spv_approval_preview(employees_list, records_obj, approvals_dict, allow_edit: bool = True):
     import pandas as _pd
-    st.markdown("#### Preview Data Tim, Kehadiran & Lembur Sebelum Approve")
+    pass  # Preview absen/lembur Sales Coordinator dinonaktifkan
     st.caption("Aturan lembur dihitung **per kali** (1 kali lembur = 1 pada form tunjangan). Anda bisa mengedit atau menghapus data yang salah sebelum menyetujui.")
 
     tab_prev_hadir, tab_prev_lembur, tab_prev_tim = st.tabs([
@@ -773,7 +793,7 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
         c1.metric("Karyawan Tercatat", len(df_lembur))
         tot_kali = int(_pd.to_numeric(df_lembur["Jumlah Lembur (Kali)"], errors="coerce").fillna(0).sum())
         c2.metric("Total Lembur (Kali)", f"{tot_kali} kali")
-        st.dataframe(df_lembur, use_container_width=True, hide_index=True)
+        pass  # Preview absen/lembur Sales Coordinator dinonaktifkan
 
     with tab_prev_tim:
         tim_rows = []
@@ -892,7 +912,7 @@ if role == "Sales Coordinator":
 
         selected_emp_ids = []
         if mode_lembur == "Lembur Kolektif (Satu Tim)":
-            st.markdown("**Centang Tim yang Ikut Lembur:**")
+            pass  # Preview absen/lembur Sales Coordinator dinonaktifkan
             for emp in eligible_lembur:
                 if st.checkbox(f"{emp['nama']} ({emp['jabatan']})", value=True, key=f"chk_lbr_{emp['doc_id']}"):
                     selected_emp_ids.append(emp["doc_id"])

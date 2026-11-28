@@ -19,6 +19,19 @@ from rules_engine import (
     calculate_driver_sos_allowance,
 )
 
+# === EQUISPARTA_CLEAR_LEMBUR_ON_ABSEN_DOWNLOAD ===
+def _clear_lembur_rows_for_absen_only(ws_lem):
+    """Kosongkan isi baris data & tanda tangan pada sheet LEMBUR bila diunduh tanpa data lembur."""
+    if ws_lem is None:
+        return
+    for r in range(10, min(ws_lem.max_row + 1, 36)):
+        for c in range(2, 9):
+            ws_lem.cell(r, c).value = None
+    if hasattr(ws_lem, "_images"):
+        ws_lem._images = []
+# === END_EQUISPARTA_CLEAR_LEMBUR_ON_ABSEN_DOWNLOAD ===
+
+
 # === EQUISPARTA_DRIVER_MEAL_TODAY_CAP ===
 def _parse_driver_cell_date(val, fallback_year: int = 2026):
     import datetime as _dt
@@ -630,6 +643,10 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     _spv_nm = spv.get('nama', '') if ('spv' in locals() and isinstance(spv, dict)) else ''
     for _ws_all in wb.worksheets:
         _apply_today_cutoff_to_driver_sheet(_ws_all, fallback_year=_yr_cap, spv_name=_spv_nm)
+    if locals().get('absen_only') or locals().get('no_lembur'):
+        for _sname in wb.sheetnames:
+            if 'LEMBUR' in _sname.upper():
+                _clear_lembur_rows_for_absen_only(wb[_sname])
     wb.save(output_path)
 
 
