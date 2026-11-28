@@ -19,6 +19,36 @@ from rules_engine import (
     calculate_driver_sos_allowance,
 )
 
+# === EQUISPARTA_HEADER_ROW10_FIX ===
+def _normalize_tunjangan_header_row10(ws):
+    from openpyxl.styles import Alignment as _Alignment
+    if ws is None or ws.max_row < 10:
+        return
+    widths_map = {
+        "A": 20.0,
+        "B": 21.0,
+        "C": 36.0,
+        "D": 27.0,
+        "E": 31.0,
+        "F": 27.0,
+        "G": 23.0,
+    }
+    for col_let, min_w in widths_map.items():
+        cur_w = ws.column_dimensions[col_let].width or 0
+        if cur_w < min_w:
+            ws.column_dimensions[col_let].width = min_w
+
+    ws.row_dimensions[10].height = max(ws.row_dimensions[10].height or 0, 54.0)
+    for c in range(1, 8):
+        cell = ws.cell(10, c)
+        cell.alignment = _Alignment(
+            horizontal="center",
+            vertical="center",
+            wrap_text=True,
+        )
+# === END_EQUISPARTA_HEADER_ROW10_FIX ===
+
+
 # === EQUISPARTA_TODAY_CUTOFF_AND_TTD_FIX ===
 def _parse_item_date_safe(item: dict, fallback_year: int = 2026):
     import datetime as _dt
@@ -431,6 +461,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     else:
         ws_sakit["A1"] = "LAMPIRAN SURAT SAKIT (Tidak ada pengajuan sakit periode ini)"
 
+    _normalize_tunjangan_header_row10(ws_tunj)
     wb.save(output_path)
 
 
