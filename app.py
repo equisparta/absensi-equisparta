@@ -320,23 +320,43 @@ def _iter_record_entries(records_obj):
                         entries.append((str(k1), str(dstr), pay))
     return entries
 
+def _get_overtime_info(pay: dict):
+    if not isinstance(pay, dict):
+        return False, "", ""
+
+    lbr_obj = pay.get("lembur")
+    if isinstance(lbr_obj, dict):
+        start_v = str(lbr_obj.get("start") or lbr_obj.get("jam_mulai") or "").strip()
+        end_v = str(lbr_obj.get("end") or lbr_obj.get("jam_selesai") or "").strip()
+        reason_v = str(lbr_obj.get("reason") or lbr_obj.get("alasan") or lbr_obj.get("keterangan") or "").strip()
+        jam_str = f"{start_v} - {end_v}".strip(" -")
+        return True, jam_str, reason_v
+
+    if lbr_obj is True or (isinstance(lbr_obj, (int, float)) and lbr_obj > 0) or (isinstance(lbr_obj, str) and lbr_obj.strip() and lbr_obj.strip().lower() not in ("none", "null", "false", "0")):
+        reason_v = str(pay.get("keterangan") or pay.get("catatan") or pay.get("alasan") or "").strip()
+        return True, "", reason_v
+
+    status_low = str(pay.get("status") or pay.get("status_absen") or pay.get("tipe") or pay.get("jenis") or "").strip().lower()
+    if "lembur" in status_low or "overtime" in status_low or status_low == "lbr":
+        reason_v = str(pay.get("keterangan") or pay.get("catatan") or pay.get("alasan") or "").strip()
+        return True, "", reason_v
+
+    return False, "", ""
+
 def _classify_attendance_payload(pay: dict) -> str:
     if not isinstance(pay, dict):
         return "Hadir"
-    raw_label = " ".join(
-        str(pay.get(k) or "").strip().lower()
-        for k in ("status", "status_absen", "kehadiran", "tipe", "jenis", "keterangan", "alasan")
-    )
-    if any(w in raw_label for w in ("sakit", "skt", "sick")):
+    st_val = str(pay.get("status") or pay.get("status_absen") or pay.get("kehadiran") or "").strip().lower()
+    if any(w in st_val for w in ("sakit", "skt", "sick")):
         return "Sakit"
-    if any(w in raw_label for w in ("izin", "ijin", "cuti", "off", "libur")):
+    if any(w in st_val for w in ("izin", "ijin", "cuti")):
         return "Izin / Cuti"
-    if any(w in raw_label for w in ("alpha", "alpa", "absen", "mangkir", "tidak hadir")):
+    if any(w in st_val for w in ("alpha", "alpa", "absen", "mangkir")):
         return "Alpha / Absen"
-    for jk in ("jam_lembur", "lembur_jam", "overtime_hours", "durasi_lembur"):
-        if jk in pay and pay[jk] not in (None, "", 0, "0", False):
-            return "Hadir + Lembur"
-    if "lembur" in raw_label or "overtime" in raw_label:
+    if "libur" in st_val or st_val == "off":
+        return "Libur"
+    is_lbr, _, _ = _get_overtime_info(pay)
+    if is_lbr:
         return "Hadir + Lembur"
     return "Hadir"
 
@@ -356,10 +376,11 @@ def _build_attendance_preview_df(employees_list, records_obj):
             "nik": nik,
             "nama": nama or key,
             "hadir": 0,
-            "lembur": 0,
+            "lembur_kali": 0,
             "sakit": 0,
             "izin": 0,
             "alpha": 0,
+            "libur": 0,
             "last_tgl": "-",
             "last_status": "-",
         }
@@ -371,23 +392,28 @@ def _build_attendance_preview_df(employees_list, records_obj):
             if eid in (k, m.get("eid"), m.get("nik")):
                 target_key = k
                 break
-        # Hanya rekap record yang milik karyawan aktif di master data
         if target_key is None:
             continue
 
-        cat = _classify_attendance_payload(pay)
         m = emp_meta[target_key]
+        is_lbr, _, _ = _get_overtime_info(pay)
+        cat = _classify_attendance_payload(pay)
+
+        if is_lbr:
+            m["lembur_kali"] += 1
+
         if cat == "Hadir":
             m["hadir"] += 1
         elif cat == "Hadir + Lembur":
             m["hadir"] += 1
-            m["lembur"] += 1
         elif cat == "Sakit":
             m["sakit"] += 1
         elif cat == "Izin / Cuti":
             m["izin"] += 1
         elif cat == "Alpha / Absen":
             m["alpha"] += 1
+        elif cat == "Libur":
+            m["libur"] += 1
 
         if dstr >= m["last_tgl"] or m["last_tgl"] == "-":
             m["last_tgl"] = dstr
@@ -395,15 +421,16 @@ def _build_attendance_preview_df(employees_list, records_obj):
 
     rows = []
     for m in emp_meta.values():
-        total_hari = m["hadir"] + m["sakit"] + m["izin"] + m["alpha"]
+        total_hari = m["hadir"] + m["sakit"] + m["izin"] + m["alpha"] + m["libur"]
         rows.append({
             "NIK": m["nik"],
             "Nama": m["nama"],
             "Hadir": m["hadir"],
-            "Hari Lembur": m["lembur"],
+            "Lembur (Kali)": m["lembur_kali"],
             "Sakit": m["sakit"],
             "Izin/Cuti": m["izin"],
             "Alpha": m["alpha"],
+            "Libur": m["libur"],
             "Total Hari": total_hari,
             "Update Terakhir": f"{m['last_tgl']} ({m['last_status']})" if m["last_tgl"] != "-" else "-",
         })
@@ -424,50 +451,59 @@ def _extract_overtime_from_records(employees_list, records_obj):
             emp_lookup.setdefault(nik, (nik, nama))
 
     entries = _iter_record_entries(records_obj)
-    overtime_rows = []
+    per_emp_summary = {}
+    for _, (nik_e, nama_e) in emp_lookup.items():
+        per_emp_summary[(nik_e, nama_e)] = {
+            "NIK": nik_e,
+            "Nama": nama_e,
+            "Jumlah Lembur (Kali)": 0,
+            "Tanggal": [],
+            "Jam": [],
+            "Keterangan": [],
+        }
+
     for eid, dstr, pay in entries:
         if emp_lookup and eid not in emp_lookup:
             continue
-        low_blob = " ".join(str(x).lower() for x in pay.values() if not isinstance(x, (dict, list)))
-        jam_val = None
-        for jk in ("jam_lembur", "lembur_jam", "overtime_hours", "durasi_lembur", "jam"):
-            if jk in pay and pay[jk] not in (None, "", 0, "0"):
-                jam_val = pay[jk]
-                break
-        is_lembur = (
-            jam_val is not None
-            or "lembur" in low_blob
-            or "overtime" in low_blob
-            or str(pay.get("tipe") or pay.get("jenis") or pay.get("status_absen") or "").lower() in ("lembur", "overtime", "lbr")
-        )
-        if not is_lembur:
+        is_lbr, jam_str, ket_str = _get_overtime_info(pay)
+        if not is_lbr:
             continue
 
         nama_raw = str(pay.get("nama") or pay.get("Nama") or eid).strip()
         nik, nama = emp_lookup.get(eid, (_resolve_clean_nik(pay, nama_val=nama_raw, fallback_id=eid), nama_raw))
         if not nama:
             nama = eid
-        nominal_val = pay.get("nominal_lembur") or pay.get("tunjangan_lembur") or pay.get("nominal") or pay.get("amount") or "-"
-        ket_val = pay.get("keterangan") or pay.get("catatan") or pay.get("alasan") or "-"
-        overtime_rows.append({
-            "NIK": nik,
-            "Nama": nama,
-            "Tanggal": dstr,
-            "Jam Lembur": jam_val if jam_val is not None else 1,
-            "Nominal": nominal_val,
-            "Keterangan": ket_val,
-        })
 
-    if not overtime_rows:
-        for _, (nik_e, nama_e) in emp_lookup.items():
-            overtime_rows.append({
-                "NIK": nik_e,
-                "Nama": nama_e,
-                "Tanggal": "-",
-                "Jam Lembur": 0,
-                "Nominal": "-",
-                "Keterangan":"Tidak ada lembur tercatat",
-            })
+        key_pair = (nik, nama)
+        if key_pair not in per_emp_summary:
+            per_emp_summary[key_pair] = {
+                "NIK": nik,
+                "Nama": nama,
+                "Jumlah Lembur (Kali)": 0,
+                "Tanggal": [],
+                "Jam": [],
+                "Keterangan": [],
+            }
+
+        rec = per_emp_summary[key_pair]
+        rec["Jumlah Lembur (Kali)"] += 1
+        if dstr and dstr not in rec["Tanggal"]:
+            rec["Tanggal"].append(dstr)
+        if jam_str and jam_str not in rec["Jam"]:
+            rec["Jam"].append(jam_str)
+        if ket_str and ket_str not in rec["Keterangan"]:
+            rec["Keterangan"].append(ket_str)
+
+    overtime_rows = []
+    for rec in per_emp_summary.values():
+        overtime_rows.append({
+            "NIK": rec["NIK"],
+            "Nama": rec["Nama"],
+            "Jumlah Lembur (Kali)": rec["Jumlah Lembur (Kali)"],
+            "Tanggal": ", ".join(rec["Tanggal"]) if rec["Tanggal"] else "-",
+            "Jam": ", ".join(rec["Jam"]) if rec["Jam"] else "-",
+            "Keterangan": "; ".join(rec["Keterangan"]) if rec["Keterangan"] else ("1x lembur tercatat" if rec["Jumlah Lembur (Kali)"] > 0 else "Belum ada lembur"),
+        })
 
     overtime_rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
     return _pd.DataFrame(overtime_rows)
@@ -475,7 +511,7 @@ def _extract_overtime_from_records(employees_list, records_obj):
 def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
     import pandas as _pd
     st.markdown("#### Preview Data Tim, Kehadiran & Lembur Sebelum Approve")
-    st.caption("Cek rekap kehadiran, detail lembur, dan status approval karyawan aktif di bawah ini sebelum menyetujui semua pengajuan.")
+    st.caption("Aturan lembur dihitung **per kali** (1 kali lembur = 1 pada form tunjangan). Periksa data di bawah sebelum menyetujui.")
 
     tab_prev_hadir, tab_prev_lembur, tab_prev_tim = st.tabs([
         "Preview Kehadiran",
@@ -485,10 +521,11 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
 
     with tab_prev_hadir:
         df_hadir = _build_attendance_preview_df(employees_list, records_obj)
-        c1, c2, c3 = st.columns(3)
+        c1, c2, c3, c4 = st.columns(4)
         c1.metric("Anggota Tim", len(df_hadir))
         c2.metric("Total Hadir", int(_pd.to_numeric(df_hadir["Hadir"], errors="coerce").fillna(0).sum()))
-        c3.metric("Sakit / Izin / Alpha", int(
+        c3.metric("Total Lembur (Kali)", int(_pd.to_numeric(df_hadir["Lembur (Kali)"], errors="coerce").fillna(0).sum()))
+        c4.metric("Sakit / Izin / Alpha", int(
             _pd.to_numeric(df_hadir["Sakit"], errors="coerce").fillna(0).sum()
             + _pd.to_numeric(df_hadir["Izin/Cuti"], errors="coerce").fillna(0).sum()
             + _pd.to_numeric(df_hadir["Alpha"], errors="coerce").fillna(0).sum()
@@ -498,12 +535,9 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
     with tab_prev_lembur:
         df_lembur = _extract_overtime_from_records(employees_list, records_obj)
         c1, c2 = st.columns(2)
-        c1.metric("Baris Preview Lembur", len(df_lembur))
-        try:
-            tot_jam = _pd.to_numeric(df_lembur["Jam Lembur"], errors="coerce").fillna(0).sum()
-            c2.metric("Total Jam Lembur", f"{tot_jam:g} jam")
-        except Exception:
-            c2.metric("Total Jam Lembur", "-")
+        c1.metric("Karyawan Tercatat", len(df_lembur))
+        tot_kali = int(_pd.to_numeric(df_lembur["Jumlah Lembur (Kali)"], errors="coerce").fillna(0).sum())
+        c2.metric("Total Lembur (Kali)", f"{tot_kali} kali")
         st.dataframe(df_lembur, use_container_width=True, hide_index=True)
 
     with tab_prev_tim:
@@ -523,6 +557,7 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
         df_tim = _pd.DataFrame(tim_rows)
         st.dataframe(df_tim, use_container_width=True, hide_index=True)
 # === END_EQUISPARTA_SPV_PREVIEW_BLOCK ===
+
 
 
 
@@ -605,10 +640,14 @@ if role == "Sales Coordinator":
             key="tgl_lembur"
         )
         c_jam1, c_jam2 = st.columns(2)
+        jam_opts = [
+            "16:00", "16:30", "17:00", "17:30", "18:00", "18:30",
+            "19:00", "19:30", "20:00", "21:00", "22:00", "23:00"
+        ]
         with c_jam1:
-            jam_mulai = st.text_input("Jam Mulai", value="18,30")
+            jam_mulai = st.selectbox("Jam Mulai", jam_opts, index=5, key="sc_jam_mulai")
         with c_jam2:
-            jam_selesai = st.text_input("Jam Selesai", value="22,00")
+            jam_selesai = st.selectbox("Jam Selesai", jam_opts, index=10, key="sc_jam_selesai")
         alasan_lembur = st.text_input("Alasan / Kegiatan Lembur", placeholder="Contoh: meeting target / persiapan program")
         foto_lembur = st.file_uploader("Foto Bukti Lembur (Opsional)", type=["jpg", "jpeg", "png"])
 
