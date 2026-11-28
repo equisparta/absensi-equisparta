@@ -78,27 +78,13 @@ def _normalize_tunjangan_header_row10(ws):
     from openpyxl.styles import Alignment as _Alignment
     if ws is None or ws.max_row < 10:
         return
-    widths_map = {
-        "A": 20.0,
-        "B": 21.0,
-        "C": 36.0,
-        "D": 27.0,
-        "E": 31.0,
-        "F": 27.0,
-        "G": 23.0,
-    }
-    for col_let, min_w in widths_map.items():
-        cur_w = ws.column_dimensions[col_let].width or 0
-        if cur_w < min_w:
-            ws.column_dimensions[col_let].width = min_w
-
-    ws.row_dimensions[10].height = max(ws.row_dimensions[10].height or 0, 54.0)
+    ws.row_dimensions[10].height = max(ws.row_dimensions[10].height or 0, 52.0)
     for c in range(1, 8):
         cell = ws.cell(10, c)
         cell.alignment = _Alignment(
             horizontal="center",
             vertical="center",
-            wrap_text=False,
+            wrap_text=True,
         )
 # === END_EQUISPARTA_HEADER_ROW10_FIX ===
 
@@ -453,7 +439,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     # Tempel TTD di sheet TUNJANGAN
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_emp_{emp['doc_id']}.png")
     if emp_ttd_path:
-        if not _put_centered_ttd(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, span_cols=3, span_rows=2, max_w=140, max_h=48):
+        if not _put_centered_ttd(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, span_cols=3, span_rows=2, max_w=155, max_h=52):
             ws_tunj.add_image(fit_image_to_box(emp_ttd_path, 115, 38), f"A{ttd_emp_row}")
 
     spv_ttd_path = None
@@ -461,7 +447,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         ws_tunj.cell(spv_name_row, 4).value = spv.get("nama", "Supervisor")
         spv_ttd_path = decode_base64_to_temp_png(spv.get("signature_b64"), "/tmp/ttd_spv_global.png")
         if spv_ttd_path:
-            if not _put_centered_ttd(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, span_cols=2, span_rows=2, max_w=140, max_h=48):
+            if not _put_centered_ttd(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, span_cols=2, span_rows=2, max_w=155, max_h=52):
                 ws_tunj.add_image(fit_image_to_box(spv_ttd_path, 115, 38), f"D{ttd_spv_row}")
 
     # 5. Isi Sheet LEMBUR (SPL)
@@ -751,7 +737,7 @@ def _clean_ttd_image_file(raw_path: str, max_w: int = 140, max_h: int = 48):
     except Exception:
         return raw_path, max_w, max_h
 
-def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: int, span_rows: int, max_w: int = 140, max_h: int = 48):
+def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: int, span_rows: int, max_w: int = 150, max_h: int = 50):
     from openpyxl.drawing.image import Image as _XLImage
     from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
     from openpyxl.drawing.xdr import XDRPositiveSize2D
@@ -761,23 +747,26 @@ def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: 
     if not clean_p or tw <= 0 or th <= 0:
         return False
 
+    # Lebar aktual total kolom gabungan & tinggi total baris gabungan (dalam px)
     col_w_px = 0.0
     for c in range(col_idx, col_idx + max(1, span_cols)):
         cw = ws.column_dimensions[_get_col_let(c)].width
-        col_w_px += (float(cw) * 6.8 if cw else 68.0)
+        col_w_px += (float(cw) * 7.5 if cw else 75.0)
 
     row_h_px = 0.0
     for r in range(row_idx, row_idx + max(1, span_rows)):
         rh = ws.row_dimensions[r].height
-        row_h_px += (float(rh) * 1.3333 if rh else 24.0)
+        row_h_px += (float(rh) * 1.3333 if rh else 26.0)
 
-    if tw > col_w_px * 0.80 and col_w_px > 20:
-        ratio = (col_w_px * 0.80) / float(tw)
-        tw = max(24, int(round(tw * ratio)))
-        th = max(16, int(round(th * ratio)))
+    # Batasi lebar gambar maksimal 78% lebar area kotak agar tidak menabrak garis batas
+    if tw > col_w_px * 0.78 and col_w_px > 20:
+        ratio = (col_w_px * 0.78) / float(tw)
+        tw = max(32, int(round(tw * ratio)))
+        th = max(22, int(round(th * ratio)))
 
+    # Pusatkan persis di tengah kotak (horizontal & vertikal)
     off_x = max(2.0, (col_w_px - tw) / 2.0)
-    off_y = max(1.0, (row_h_px - th) / 2.0)
+    off_y = max(2.0, (row_h_px - th) / 2.0)
     emu = 9525
 
     xl_img = _XLImage(clean_p)
