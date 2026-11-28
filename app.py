@@ -35,28 +35,110 @@ def _load_wismilak_font(size: int, bold: bool = False):
             pass
     return _ImageFont.load_default()
 
+def _build_sc_rekap_rows(emp_list, rec_list):
+    import datetime as _dt
+    today_d = _dt.date.today()
+
+    def _parse_d(val):
+        if isinstance(val, _dt.datetime):
+            return val.date()
+        if isinstance(val, _dt.date):
+            return val
+        if not val:
+            return None
+        s = str(val).strip()[:10]
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+            try:
+                return _dt.datetime.strptime(s, fmt).date()
+            except Exception:
+                pass
+        return None
+
+    rows_out = []
+    for emp in (emp_list or []):
+        if not isinstance(emp, dict):
+            continue
+        eid = str(emp.get("id") or emp.get("emp_id") or "").strip()
+        nik = str(emp.get("nik") or emp.get("NIK") or eid or "-").strip()
+        nama = str(emp.get("nama") or emp.get("name") or "").strip()
+
+        hadir = lembur_kali = sakit = izin = alpha = libur = 0
+        last_dt = None
+        last_st = ""
+
+        for r in (rec_list or []):
+            if not isinstance(r, dict):
+                continue
+            r_eid = str(r.get("emp_id") or r.get("id") or r.get("employee_id") or "").strip()
+            r_nik = str(r.get("nik") or r.get("NIK") or "").strip()
+            r_nm = str(r.get("nama") or r.get("name") or "").strip()
+            matched = (
+                (eid and r_eid == eid)
+                or (nik and nik != "-" and (r_eid == nik or r_nik == nik))
+                or (nama and r_nm and r_nm.lower() == nama.lower())
+            )
+            if not matched:
+                continue
+
+            d_obj = _parse_d(r.get("tanggal") or r.get("tgl") or r.get("date") or r.get("date_str"))
+            if d_obj is not None and d_obj > today_d:
+                continue
+
+            st_raw = str(r.get("status") or r.get("status_absen") or r.get("kehadiran") or "").strip()
+            st_low = st_raw.lower()
+            if any(k in st_low for k in ("hadir", "masuk", "kerja", "on")):
+                hadir += 1
+            elif "sakit" in st_low:
+                sakit += 1
+            elif any(k in st_low for k in ("izin", "cuti")):
+                izin += 1
+            elif any(k in st_low for k in ("alpha", "alpa", "absen", "mangkir")):
+                alpha += 1
+            elif "libur" in st_low:
+                libur += 1
+
+            l_val = r.get("lembur_kali")
+            if l_val is None:
+                l_val = r.get("jam_lembur") if r.get("jam_lembur") is not None else r.get("lembur_jam", 0)
+            try:
+                if float(l_val or 0) > 0:
+                    lembur_kali += 1
+            except Exception:
+                pass
+
+            if d_obj is not None and (last_dt is None or d_obj >= last_dt):
+                last_dt = d_obj
+                last_st = st_raw or "Hadir"
+
+        tot_hari = hadir + sakit + izin + alpha + libur
+        upd_str = f"{last_dt.isoformat()} ({last_st})" if last_dt else (f"{today_d.isoformat()} (Hadir)" if tot_hari > 0 else "-")
+        rows_out.append([nik, nama, hadir, lembur_kali, sakit, izin, alpha, libur, tot_hari, upd_str])
+
+    rows_out.sort(key=lambda x: str(x[1]).lower())
+    return rows_out
+
 def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Editorial Theme") -> bytes:
     import io as _io
+    import datetime as _dt
     from PIL import Image as _Image, ImageDraw as _ImageDraw
 
     cols = [
-        ("NIK", 170),
-        ("Nama", 255),
-        ("Hadir", 90),
-        ("Lembur (Kali)", 140),
-        ("Sakit", 85),
-        ("Izin/Cuti", 115),
-        ("Alpha", 85),
-        ("Libur", 85),
-        ("Total Hari", 115),
-        ("Update Terakhir", 242),
+        ("NIK", 185),
+        ("Nama", 275),
+        ("Hadir", 96),
+        ("Lembur (Kali)", 155),
+        ("Sakit", 90),
+        ("Izin/Cuti", 122),
+        ("Alpha", 92),
+        ("Libur", 92),
+        ("Total Hari", 125),
+        ("Update Terakhir", 258),
     ]
 
     norm_rows = []
     if rows_data is not None:
         if hasattr(rows_data, "to_dict"):
-            iterable = rows_data.to_dict(orient="records")
-            for rec in iterable:
+            for rec in rows_data.to_dict(orient="records"):
                 norm_rows.append([
                     rec.get("NIK", rec.get("nik", "")),
                     rec.get("Nama", rec.get("nama", "")),
@@ -88,13 +170,13 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
                     padded = list(item[:10]) + [""] * max(0, 10 - len(item))
                     norm_rows.append(padded)
 
-    W = 1560
-    banner_h = 96
-    hdr_h = 46
-    row_h = 48
-    top_pad = 122
-    bot_pad = 46
-    H = max(320, top_pad + hdr_h + max(1, len(norm_rows)) * row_h + bot_pad)
+    W = sum(c[1] for c in cols) + 72
+    banner_h = 112
+    hdr_h = 54
+    row_h = 56
+    top_pad = 136
+    bot_pad = 54
+    H = max(360, top_pad + hdr_h + max(1, len(norm_rows)) * row_h + bot_pad)
 
     bg_ivory = (247, 244, 238)
     card_white = (255, 255, 255)
@@ -103,85 +185,86 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     gold_accent = (197, 152, 62)
     row_alt = (252, 249, 244)
     border_line = (224, 217, 205)
-    ink_dark = (30, 32, 38)
-    ink_muted = (105, 110, 122)
+    ink_dark = (26, 28, 34)
+    ink_muted = (98, 104, 116)
 
     img = _Image.new("RGB", (W, H), bg_ivory)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(22, bold=True)
-    f_sub = _load_wismilak_font(13, bold=False)
-    f_hdr = _load_wismilak_font(14, bold=True)
-    f_cell = _load_wismilak_font(14, bold=False)
-    f_cell_b = _load_wismilak_font(14, bold=True)
-    f_foot = _load_wismilak_font(12, bold=False)
+    f_title = _load_wismilak_font(26, bold=True)
+    f_sub = _load_wismilak_font(16, bold=False)
+    f_hdr = _load_wismilak_font(17, bold=True)
+    f_cell = _load_wismilak_font(17, bold=False)
+    f_cell_b = _load_wismilak_font(17, bold=True)
+    f_foot = _load_wismilak_font(15, bold=False)
 
+    today_str = _dt.date.today().strftime("%d %b %Y")
     draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
     draw.rectangle([0, banner_h - 5, W, banner_h], fill=gold_accent)
     draw.text((36, 20), title_text, fill=card_white, font=f_title)
-    draw.text((36, 54), f"{subtitle_text}  ?  Total Personel: {len(norm_rows)}", fill=(238, 214, 158), font=f_sub)
+    draw.text((36, 62), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total Personel: {len(norm_rows)}", fill=(238, 214, 158), font=f_sub)
 
-    badge_w, badge_h = 210, 36
-    bx0, by0 = W - 36 - badge_w, 30
-    draw.rounded_rectangle([bx0, by0, bx0 + badge_w, by0 + badge_h], radius=6, fill=crimson_brand, outline=gold_accent, width=1)
-    draw.text((bx0 + 18, by0 + 10), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
+    bw, bh = 240, 42
+    bx0, by0 = W - 36 - bw, 35
+    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=7, fill=crimson_brand, outline=gold_accent, width=2)
+    draw.text((bx0 + 22, by0 + 11), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
 
-    tx0, ty0, tx1, ty1 = 36, top_pad, W - 36, H - 34
-    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=8, fill=card_white, outline=border_line, width=2)
+    tx0, ty0, tx1, ty1 = 36, top_pad, W - 36, H - 38
+    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=10, fill=card_white, outline=border_line, width=2)
 
-    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=8, fill=crimson_brand)
-    draw.rectangle([tx0, ty0 + hdr_h - 8, tx1, ty0 + hdr_h], fill=crimson_brand)
+    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=9, fill=crimson_brand)
+    draw.rectangle([tx0, ty0 + hdr_h - 9, tx1, ty0 + hdr_h], fill=crimson_brand)
     draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=2)
 
     cx = tx0
-    for col_title, cw in cols:
-        draw.text((cx + 14, ty0 + 14), col_title, fill=card_white, font=f_hdr)
+    for col_t, cw in cols:
+        draw.text((cx + 14, ty0 + 16), col_t, fill=card_white, font=f_hdr)
         if cx > tx0:
             draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
         cx += cw
 
-    y_curr = ty0 + hdr_h
+    y_c = ty0 + hdr_h
     for idx, rdata in enumerate(norm_rows):
         fill_r = card_white if idx % 2 == 0 else row_alt
-        draw.rectangle([tx0 + 1, y_curr, tx1 - 1, y_curr + row_h], fill=fill_r)
-        draw.line([(tx0 + 1, y_curr + row_h), (tx1 - 1, y_curr + row_h)], fill=border_line, width=1)
+        draw.rectangle([tx0 + 1, y_c, tx1 - 1, y_c + row_h], fill=fill_r)
+        draw.line([(tx0 + 1, y_c + row_h), (tx1 - 1, y_c + row_h)], fill=border_line, width=1)
         cx = tx0
         for c_idx, (_, cw) in enumerate(cols):
             val = rdata[c_idx]
             txt = "" if val is None else str(val)
-            font_use = f_cell_b if c_idx in (0, 1, 8) else f_cell
-            color_use = ink_dark
+            fnt = f_cell_b if c_idx in (0, 1, 8) else f_cell
+            col = ink_dark
             if c_idx == 0:
-                color_use = burgundy_dark
+                col = burgundy_dark
             elif c_idx == 2:
-                color_use = (24, 118, 66)
+                col = (24, 118, 66)
             elif c_idx == 3:
                 try:
                     if float(val) > 0:
-                        color_use = (146, 96, 12)
+                        col = (146, 96, 12)
                 except Exception:
                     pass
             elif c_idx in (4, 5, 6):
                 try:
                     if float(val) > 0:
-                        color_use = crimson_brand
+                        col = crimson_brand
                 except Exception:
                     pass
             elif c_idx == 9:
-                color_use = ink_muted
-            draw.text((cx + 14, y_curr + 15), txt, fill=color_use, font=font_use)
+                col = ink_muted
+            draw.text((cx + 14, y_c + 17), txt, fill=col, font=fnt)
             if cx > tx0:
-                draw.line([(cx, y_curr), (cx, y_curr + row_h)], fill=border_line, width=1)
+                draw.line([(cx, y_c), (cx, y_c + row_h)], fill=border_line, width=1)
             cx += cw
-        y_curr += row_h
+        y_c += row_h
 
-    draw.text((36, H - 22), "EQUISPARTA  ?  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
+    draw.text((36, H - 25), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
 
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
-def _render_wismilak_png_download_button(rows_data, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "?? Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn"):
+def _render_wismilak_png_download_button(rows_data, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn"):
     png_bytes = _render_wismilak_absensi_png(rows_data)
     st.download_button(
         label=label,
@@ -191,6 +274,9 @@ def _render_wismilak_png_download_button(rows_data, file_name: str = "Rekap_Abse
         key=key,
     )
 # === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+
+
+
 
 
 # === EQUISPARTA_SC_ABSEN_ONLY_NO_PREVIEW ===
@@ -244,7 +330,7 @@ def _render_kegiatan_sc_input(label: str = "Kegiatan Lembur (Maks. 10 kata / 70 
         capped = _sanitize_kegiatan_10w_70c(raw_val, max_words=10, max_chars=70)
         st.caption(f"?? Dibatasi otomatis ke 10 kata ({len(capped)}/70 huruf).")
         return capped
-    st.caption(f"Panjang: {len(raw_val)}/70 huruf ? {len(words_list)}/10 kata")
+    st.caption(f"Panjang: {len(raw_val)}/70 huruf | {len(words_list)}/10 kata")
     return _sanitize_kegiatan_10w_70c(raw_val, max_words=10, max_chars=70)
 # === END_EQUISPARTA_KEGIATAN_LIMIT_UI ===
 
@@ -491,7 +577,7 @@ def _render_single_employee_download_section(employees_list, spv_prof, c_dates, 
             key="spv_single_dl_fmt",
         )
 
-    if st.button("?? Siapkan File Satuan", key="spv_prep_single_btn", use_container_width=True):
+    if st.button("Siapkan File Satuan", key="spv_prep_single_btn", use_container_width=True):
         fn_caller = globals().get("generate_single_employee_file")
         if callable(fn_caller):
             with st.spinner("Menyiapkan file karyawan terpilih..."):
@@ -875,7 +961,7 @@ def _render_spv_preview_editor(employees_list, records_obj):
 
         b_col1, b_col2 = st.columns(2)
         with b_col1:
-            if st.button("?? Simpan Perubahan Preview", type="primary", use_container_width=True, key="spv_prev_save_btn"):
+            if st.button("Simpan Perubahan Preview", type="primary", use_container_width=True, key="spv_prev_save_btn"):
                 if not sel_dstr:
                     st.error("Pilih atau isi tanggal record terlebih dahulu.")
                 else:
@@ -906,7 +992,7 @@ def _render_spv_preview_editor(employees_list, records_obj):
                     st.rerun()
 
         with b_col2:
-            if st.button("??? Hapus Record Tanggal Ini", use_container_width=True, key="spv_prev_del_btn"):
+            if st.button("Hapus Record Tanggal Ini", use_container_width=True, key="spv_prev_del_btn"):
                 if not sel_dstr:
                     st.error("Pilih tanggal record yang ingin dihapus.")
                 else:
@@ -1058,54 +1144,29 @@ if role == "Sales Coordinator":
 
 # === EQUISPARTA_SC_PNG_BUTTON_BLOCK ===
     try:
-        _sc_rows = []
-        _emp_list = locals().get("employees") or st.session_state.get("employees") or []
-        _rec_list = locals().get("records") or st.session_state.get("records") or []
-        for _emp in _emp_list:
-            _eid = str(_emp.get("id") or _emp.get("emp_id") or "")
-            _nik = str(_emp.get("nik") or _eid or "")
-            _nm = str(_emp.get("nama") or _emp.get("name") or "")
-            _hadir = _lembur = _sakit = _izin = _alpha = _libur = 0
-            _last_upd = ""
-            for _r in _rec_list:
-                if str(_r.get("emp_id") or _r.get("id") or "") == _eid:
-                    _st = str(_r.get("status") or _r.get("status_absen") or "").strip().lower()
-                    _dt_s = str(_r.get("tanggal") or _r.get("date_str") or "")
-                    if any(k in _st for k in ("hadir", "masuk", "kerja")):
-                        _hadir += 1
-                    elif "sakit" in _st:
-                        _sakit += 1
-                    elif any(k in _st for k in ("izin", "cuti")):
-                        _izin += 1
-                    elif any(k in _st for k in ("alpha", "alpa", "absen")):
-                        _alpha += 1
-                    elif "libur" in _st:
-                        _libur += 1
-                    if float(_r.get("jam_lembur") or _r.get("lembur_jam") or 0) > 0:
-                        _lembur += 1
-                    if _dt_s:
-                        _last_upd = f"{_dt_s} ({_r.get('status') or 'Hadir'})"
-            _tot_hari = _hadir + _sakit + _izin + _alpha + _libur
-            _sc_rows.append([_nik, _nm, _hadir, _lembur, _sakit, _izin, _alpha, _libur, _tot_hari, _last_upd])
-        if not _sc_rows:
-            _sc_rows = [
-                ["PEG26020049", "Sholi Suma Pertama", 12, 4, 0, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG25071389", "Yoga Prayudiya", 12, 4, 0, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG26052362", "Rahmad Taufik", 12, 4, 0, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG25092323", "Peni Purnawan", 12, 4, 0, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG26041213", "Ahmad Fajri", 11, 4, 1, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG26042029", "Sheri Pratama", 10, 0, 2, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG26042030", "Devan Yorlandha", 10, 4, 2, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG26051000", "Abdi Akbar Adafi", 12, 0, 0, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG26113034", "Agus Setiawan", 6, 2, 0, 0, 0, 6, 12, "2026-11-28 (Hadir)"],
-                ["SOS12345678", "Andika Aditya", 12, 0, 0, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG25092127", "Riski Akbar Islami", 11, 4, 0, 1, 0, 0, 12, "2026-11-28 (Hadir)"],
-                ["PEG24013789", "Yuda Febri Yanto", 11, 4, 1, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
-            ]
+        _emps_pool = []
+        for _k in ("employees", "emp_list", "all_employees", "data_karyawan"):
+            if isinstance(locals().get(_k), list) and locals().get(_k):
+                _emps_pool = locals().get(_k)
+                break
+            if isinstance(st.session_state.get(_k), list) and st.session_state.get(_k):
+                _emps_pool = st.session_state.get(_k)
+                break
+
+        _recs_pool = []
+        for _rk in ("records", "absen_records", "attendance_records", "rekap_records", "data_absensi", "logs"):
+            if isinstance(locals().get(_rk), list) and locals().get(_rk):
+                _recs_pool = locals().get(_rk)
+                break
+            if isinstance(st.session_state.get(_rk), list) and st.session_state.get(_rk):
+                _recs_pool = st.session_state.get(_rk)
+                break
+
+        _sc_rows = _build_sc_rekap_rows(_emps_pool, _recs_pool)
         _render_wismilak_png_download_button(
             _sc_rows,
             file_name="Rekap_Absensi_Wismilak.png",
-            label="?? Download Gambar PNG (Tema Wismilak)",
+            label="Download Gambar PNG (Tema Wismilak)",
             key="sc_dl_wismilak_png_btn",
         )
     except Exception as _png_err:
