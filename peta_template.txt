@@ -1,0 +1,239 @@
+====================================
+FILE: templates/template_sim.xlsx
+--- SHEET: Sheet1 (rows=41, cols=14) ---
+Merged: ['F4:G4', 'I4:J4', 'L12:M12', 'L4:M4', 'L7:M7', 'L6:M6', 'L10:M10', 'A36:B36', 'I5:J5', 'D4:E4', 'L5:M5', 'L8:M8']
+Row 01: A1='MONTHLY CONSOLIDATED OVER TIME SHEET'
+Row 02: A2='PT OUTSOURCING INDONESIA'
+Row 04: A4='No', B4='Date', C4='Shift', D4='Over Time', F4='Over Time Hour', H4='Remarks', I4='Initial', L4='Name', N4=':'
+Row 05: D5='From', E5='To', F5='Regular', G5='SPOT', I5='Supervisor', L5='Level', N5=':'
+Row 06: A6=1, I6=1, L6='Unit/Section', N6=':'
+Row 07: A7=2, J7=2, L7='Branch', N7=':'
+Row 08: A8=3, I8=3, L8='Supervisor', N8=':'
+Row 09: A9=4, J9=4, L9='Month', N9=':'
+Row 10: A10=5, I10=5, L10='Periode', N10=':'
+Row 11: A11=6, J11=6
+Row 12: A12=7, I12=7, L12='Prepared by,', N12='Approved by,'
+Row 13: A13=8, J13=8
+Row 14: A14=9, I14=9
+Row 15: A15=10, J15=10
+Row 16: A16=11, I16=11, L16='Name :', N16='Name:'
+Row 17: A17=12, J17=12, L17='Date:', N17='Date'
+Row 18: A18=13, I18=13
+Row 19: A19=14, J19=14
+Row 20: A20=15, I20=15
+Row 21: A21=16, J21=16
+Row 22: A22=17, I22=17, L22='`'
+Row 23: A23=18, J23=18
+Row 24: A24=19, I24=19
+Row 25: A25=20, J25=20
+Row 26: A26=21, I26=21
+Row 27: A27=22, J27=22
+Row 28: A28=23, I28=23
+Row 29: A29=24, J29=24
+Row 30: A30=25, I30=25
+Row 31: A31=26, J31=26
+Row 32: A32=27, I32=27
+Row 33: A33=28, J33=28
+Row 34: A34=29, I34=29
+Row 35: A35=30, J35=30
+Row 36: A36='Total', D36='Working days'
+Row 37: A37='Hourly rate: 1/173 x Fixed Monthly Basic Salary'
+Row 39: A39='Keterangan:'
+Row 40: A40='1. Formulir ini tidak sah tanpa tanda tangan lengkap dari Atasan Langsung/Spv.'
+Row 41: A41='2. Formulir ini dikirimkan ke PT Outsourcing Indonesia paling lambat tanggal 5 bulan berikutnya'
+--- SHEET: TUNJANGAN (rows=100, cols=27) ---
+Merged: ['D53:E53', 'A50:C51', 'B5:D5', 'A49:C49', 'D52:E52', 'D49:E49', 'F50:G51', 'B4:D4', 'F49:G49', 'D50:E51', 'C1:F1', 'A53:C53', 'C2:F2', 'B6:D6', 'B7:D7', 'F52:G52', 'F53:G53', 'A52:C52']
+Row 01: C1='PT SWAKARYA INSAN MANDIRI'
+Row 02: C2='ALLOWANCE FORM'
+Row 04: A4='Name (Full)', B4=':'
+Row 05: A5='Jabatan', B5=':'
+Row 06: A6='SIMID', B6=':'
+Row 07: A7='Branch', B7=':'
+Row 10: A10='Tanggal', B10='Bulan', C10='Tunjangan Sewa Motor', D10='Tunjangan Makan Lembur', E10='Tunjangan Makan Luar Kota', F10='Tunjangan Honor Harian', G10='Tunjangan Makan'
+Row 42: A42='Total ', C42='=SUM(C11:C41)', D42='=SUM(D11:D41)', E42='=SUM(E11:E41)', F42='=SUM(F11:F41)', G42='=SUM(G11:G41)'
+Row 44: A44='1. Form ini wajib di tanda tangani oleh minimal supervisor'
+Row 45: A45='2. Untuk tunjangan makan (kolom G) hanya untuk job Retail Salesman'
+Row 46: A46='3. Form ini wajib diisi setelah melakukan absensi pulang dihari akhir Cut Off'
+Row 47: A47='4. Lembur dianggap Batal jika tidak melakukan Kehadiran (Alpa, Izin, Sakit, Izin Pulang Cepat)'
+Row 49: A49='DIAJUKAN OLEH', D49='MENYETUJUI', F49='MENGETAHUI'
+Row 52: A52='=SUBSTITUTE(B4,": ","")'
+Row 53: A53='KARYAWAN', D53='ATASAN FUNGIONAL', F53='HRD'
+--- SHEET: LEMBUR (rows=43, cols=11) ---
+Merged: ['B4:F4', 'B7:F7', 'E8:E9', 'H7:H9', 'A35:D35', 'E33:F33', 'B3:F3', 'B8:B9', 'A1:H1', 'E35:F35', 'F8:F9', 'A34:D34', 'A25:E25', 'E34:F34', 'G34:H34', 'C8:C9', 'A2:H2', 'G33:H33', 'D8:D9', 'G35:H35', 'A7:A9', 'B6:F6', 'G7:G9', 'E32:F32', 'G32:H32', 'B5:F5', 'A33:D33', 'A32:D32']
+Row 01: A1='FORM LEMBUR'
+Row 02: A2='SIMGROUP'
+Row 03: A3='SIM ID', B3='=TUNJANGAN!B6'
+Row 04: A4='NAMA', B4='=TUNJANGAN!B4'
+Row 05: A5='CABANG', B5='=TUNJANGAN!B7'
+Row 06: A6='BULAN', B6=':'
+Row 07: A7='NO', B7='LEMBUR', G7='KEGIATAN', H7='PARAF SPV'
+Row 08: B8='HARI', C8='DATE', D8='MULAI LEMBUR', E8='SELESAI LEMBUR', F8='TOTAL LEMBUR'
+Row 10: A10=1
+Row 11: A11='=A10+1'
+Row 12: A12='=A11+1'
+Row 13: A13='=A12+1'
+Row 14: A14='=A13+1'
+Row 15: A15='=A14+1'
+Row 16: A16='=A15+1'
+Row 17: A17='=A16+1'
+Row 18: A18='=A17+1'
+Row 19: A19='=A18+1'
+Row 20: A20='=A19+1'
+Row 21: A21='=A20+1'
+Row 22: A22='=A21+1'
+Row 23: A23='=A22+1'
+Row 24: A24='=A23+1'
+Row 25: A25='GRAND TOTAL'
+Row 27: B27='1. Form ini wajib di tanda tangani oleh minimal supervisor'
+Row 28: B28='2. Form ini wajib diisi setelah melakukan absensi pulang dihari akhir Cut Off'
+Row 29: B29='3. Lembur dianggap Batal jika tidak melakukan Kehadiran (Alpa, Izin, Sakit, Izin Pulang Cepat)'
+Row 32: A32='DIAJUKAN OLEH,', E32='DISETUJUI OLEH,', G32='DIKETAHUI OLEH,'
+Row 34: A34='=TUNJANGAN!A52', E34='=TUNJANGAN!D52'
+Row 35: A35='KARYAWAN', E35='ATASAN FUNGSIONAL', G35='HRD'
+--- SHEET: Lampiran Surat Izin Sakit (rows=59, cols=6) ---
+Merged: ['A1:F59']
+Row 01: A1='LAMPIRAN SURAT SAKIT'
+--- SHEET: HanyaLemburanOK (rows=100, cols=35) ---
+Merged: ['J4:K5', 'C5:D5', 'I4:I6', 'E5:F5', 'M9:N9', 'M5:N5', 'G38:G39', 'G4:G6', 'A4:A6', 'M11:N11', 'B4:B6', 'M13:N13', 'M7:N7', 'F2:G2', 'M6:N6', 'C4:F4', 'F38:F39', 'M8:N8', 'A38:B38', 'H4:H5', 'A39:B39']
+Row 01: F1='PT OUTSOURCING INDONESIA'
+Row 02: F2='OVER TIME FORM'
+Row 04: A4='No', B4='Date', C4='Over Time', G4='OT (Hours)', H4='Remarks', I4='Activity', J4='Authorized Approval'
+Row 05: C5='Reguler', E5='Holiday', M5='Name (Full)'
+Row 06: C6='From', D6='To', E6='From', F6='To', H6='Reguler/SPOT', J6='Before', K6='After', M6='Level'
+Row 07: A7=1, B7='Ex : Jan-03-2006', C7=datetime.time(17, 0), D7=datetime.time(20, 0), E7='-', F7='-', G7=3, M7='Unit/Section'
+Row 08: A8=2, B8='Ex : Jan-07-2006', C8='-', D8='-', E8=datetime.time(9, 0), F8=datetime.time(14, 0), G8=5, M8='Branch'
+Row 09: A9=3, M9='Supervisor'
+Row 10: A10=4, M10='Month'
+Row 11: A11=5, M11='Periode'
+Row 12: A12=6
+Row 13: A13=7, M13='Prepared by,'
+Row 14: A14=8
+Row 15: A15=9
+Row 16: A16=10
+Row 17: A17=11, M17='Name :'
+Row 18: A18=12, M18='Date  :'
+Row 19: A19=13
+Row 20: A20=14
+Row 21: A21=15
+Row 22: A22=16
+Row 23: A23=17
+Row 24: A24=18
+Row 25: A25=19
+Row 26: A26=20
+Row 27: A27=21
+Row 28: A28=22
+Row 29: A29=23
+Row 30: A30=24
+Row 31: A31=25
+Row 32: A32=26
+Row 33: A33=27
+Row 34: A34=28
+Row 35: A35=29
+Row 36: A36=30
+Row 37: A37=31
+Row 38: A38='Total Working Day :', C38='Ex : 22 Hari', F38='Total Over Time (Hour) : ', G38='Ex : 8 Jam'
+Row 39: A39='Total Over Time (Day): ', C39='Ex : 2 Hari'
+Row 41: A41='1. This form can not be processed without signature of supervisor.'
+Row 42: A42='2. Please sent this form to PT Outsourcing Indonesia on date 5 on the next month.'
+Row 43: A43='3. Please fill Remarks Column if work in holiday with SPOT and fill all column day (Optional)'
+--- SHEET: HanyaLemburan (rows=100, cols=35) ---
+Merged: ['M5:N5', 'C4:D4', 'E4:F4', 'M10:N10', 'A37:B37', 'G37:G38', 'M7:N7', 'J4:K4', 'F2:G2', 'M6:N6', 'M12:N12', 'A4:A5', 'G4:G5', 'I4:I5', 'F37:F38', 'M8:N8', 'A38:B38', 'B4:B5', 'M4:N4']
+Row 01: F1='PT OUTSOURCING INDONESIA'
+Row 02: F2='OVER TIME FORM'
+Row 04: A4='No', B4='Date', C4='Working Hour', E4='Over Time', G4='OT (Hours)', H4='Remarks', I4='Activity', J4='Authorized Approval', M4='Name (Full)'
+Row 05: C5='In', D5='Out', E5='From', F5='To', H5='Reguler/SPOT', J5='Before', K5='After', M5='Level'
+Row 06: A6=1, B6='Ex : Jan-03-2006', C6=datetime.time(8, 0), D6=datetime.time(20, 0), E6=datetime.time(17, 0), F6=datetime.time(20, 0), G6=3, H6='Reguler', M6='Unit/Section'
+Row 07: A7=2, B7='Ex : Jan-07-2006', C7=datetime.time(9, 0), D7=datetime.time(14, 0), E7=datetime.time(9, 0), F7=datetime.time(14, 0), G7=5, H7='SPOT', M7='Branch'
+Row 08: A8=3, M8='Supervisor'
+Row 09: A9=4, M9='Month'
+Row 10: A10=5, M10='Periode'
+Row 11: A11=6
+Row 12: A12=7, M12='Prepared by,'
+Row 13: A13=8
+Row 14: A14=9
+Row 15: A15=10
+Row 16: A16=11, M16='Name :'
+Row 17: A17=12, M17='Date  :'
+Row 18: A18=13
+Row 19: A19=14
+Row 20: A20=15
+Row 21: A21=16
+Row 22: A22=17
+Row 23: A23=18
+Row 24: A24=19
+Row 25: A25=20
+Row 26: A26=21
+Row 27: A27=22
+Row 28: A28=23
+Row 29: A29=24
+Row 30: A30=25
+Row 31: A31=26
+Row 32: A32=27
+Row 33: A33=28
+Row 34: A34=29
+Row 35: A35=30
+Row 36: A36=31
+Row 37: A37='Total Working Day :', C37='Ex : 22 Hari', F37='Total Over Time (Hour) : ', G37='Ex : 8 Jam'
+Row 38: A38='Total Over Time (Day): ', C38='Ex : 2 Hari'
+Row 40: A40='1. This form can not be processed without signature of supervisor.'
+Row 41: A41='2. Please sent this form to PT Outsourcing Indonesia on date 5 on the next month.'
+Row 42: A42='3. Please fill Remarks Column if work in holiday with SPOT'
+====================================
+FILE: templates/template_sos.xlsx
+--- SHEET: Sheet1 (rows=69, cols=18) ---
+Merged: ['A48:B48', 'J50:J52', 'A24:B24', 'A15:B15', 'A20:A22', 'A45:B45', 'A36:B36', 'A4:J4', 'H69:J69', 'F60:I60', 'H64:J64', 'A16:B16', 'A54:B54', 'A25:B25', 'A10:A12', 'A37:B37', 'A46:B46', 'D68:F68', 'A27:B27', 'A18:B18', 'A56:B56', 'A40:A42', 'A55:B55', 'G61:J61', 'D64:F64', 'A26:B26', 'A30:A32', 'A57:B57', 'A33:B33', 'A47:B47', 'J10:J12', 'A14:B14', 'A23:B23', 'A17:B17', 'D69:F69', 'A50:A52', 'A53:B53', 'A35:B35', 'A38:B38', 'J40:J42', 'J30:J32', 'A43:B43', 'A28:B28', 'J20:J22', 'A13:B13', 'A44:B44', 'H68:J68', 'A58:B58', 'A34:B34']
+Row 04: A4='REKAP UANG MAKAN'
+Row 05: A5='AREA'
+Row 06: A6='NAMA            '
+Row 07: A7='JABATAN       '
+Row 08: A8='PERIODE'
+Row 10: A10='KETERANGAN', B10='HARI             :', C10='MINGGU', D10='SENIN', E10='SELASA', F10='RABU', G10='KAMIS', H10='JUMAT', I10='SABTU', J10='TOTAL'
+Row 11: B11='TGL                :'
+Row 12: B12='TEMPAT:'
+Row 13: A13='PAGI', J13='=SUM(C13:I13)'
+Row 14: A14='SIANG', J14='=SUM(C14:I14)'
+Row 15: A15='MALAM', J15='=SUM(C15:I15)'
+Row 16: A16='T. MALAM', J16='=+SUM(C16:I16)'
+Row 17: A17='SEWA MOTOR', J17='=+SUM(C17:I17)'
+Row 18: A18='TOTAL', C18='=+SUM(C13:C17)', D18='=+SUM(D13:D17)', E18='=+SUM(E13:E17)', F18='=+SUM(F13:F17)', G18='=+SUM(G13:G17)', H18='=+SUM(H13:H17)', I18='=+SUM(I13:I17)', J18='=+SUM(J13:J17)'
+Row 20: A20='KETERANGAN', B20='HARI             :', C20='MINGGU', D20='SENIN', E20='SELASA', F20='RABU', G20='KAMIS', H20='JUMAT', I20='SABTU', J20='TOTAL'
+Row 21: B21='TGL                :'
+Row 22: B22='TEMPAT:'
+Row 23: A23='PAGI', J23='=SUM(C23:I23)'
+Row 24: A24='SIANG', J24='=SUM(C24:I24)'
+Row 25: A25='MALAM', J25='=SUM(C25:I25)'
+Row 26: A26='T. MALAM', J26='=+SUM(C26:I26)'
+Row 27: A27='SEWA MOTOR', J27='=+SUM(C27:I27)'
+Row 28: A28='TOTAL', C28='=+SUM(C23:C27)', D28='=+SUM(D23:D27)', E28='=+SUM(E23:E27)', F28='=+SUM(F23:F27)', G28='=+SUM(G23:G27)', H28='=+SUM(H23:H27)', I28='=+SUM(I23:I27)', J28='=+SUM(J23:J27)'
+Row 30: A30='KETERANGAN', B30='HARI             :', C30='MINGGU', D30='SENIN', E30='SELASA', F30='RABU', G30='KAMIS', H30='JUMAT', I30='SABTU', J30='TOTAL'
+Row 31: B31='TGL                :'
+Row 32: B32='TEMPAT:'
+Row 33: A33='PAGI', J33='=SUM(C33:I33)'
+Row 34: A34='SIANG', J34='=SUM(C34:I34)'
+Row 35: A35='MALAM', J35='=SUM(C35:I35)'
+Row 36: A36='T. MALAM', J36='=+SUM(C36:I36)'
+Row 37: A37='SEWA MOTOR', J37='=+SUM(C37:I37)'
+Row 38: A38='TOTAL', C38='=+SUM(C33:C37)', D38='=+SUM(D33:D37)', E38='=+SUM(E33:E37)', F38='=+SUM(F33:F37)', G38='=+SUM(G33:G37)', H38='=+SUM(H33:H37)', I38='=+SUM(I33:I37)', J38='=+SUM(J33:J37)'
+Row 40: A40='KETERANGAN', B40='HARI             :', C40='MINGGU', D40='SENIN', E40='SELASA', F40='RABU', G40='KAMIS', H40='JUMAT', I40='SABTU', J40='TOTAL'
+Row 41: B41='TGL                :'
+Row 42: B42='TEMPAT:'
+Row 43: A43='PAGI', J43='=SUM(C43:I43)'
+Row 44: A44='SIANG', J44='=SUM(C44:I44)'
+Row 45: A45='MALAM', J45='=SUM(C45:I45)'
+Row 46: A46='T. MALAM', J46='=+SUM(C46:I46)'
+Row 47: A47='SEWA MOTOR', J47='=+SUM(C47:I47)'
+Row 48: A48='TOTAL', C48='=+SUM(C43:C47)', D48='=+SUM(D43:D47)', E48='=+SUM(E43:E47)', F48='=+SUM(F43:F47)', G48='=+SUM(G43:G47)', H48='=+SUM(H43:H47)', I48='=+SUM(I43:I47)', J48='=+SUM(J43:J47)'
+Row 50: A50='KETERANGAN', B50='HARI             :', C50='MINGGU', D50='SENIN', E50='SELASA', F50='RABU', G50='KAMIS', H50='JUMAT', I50='SABTU', J50='TOTAL'
+Row 51: B51='TGL                :'
+Row 52: B52='TEMPAT:'
+Row 53: A53='PAGI', J53='=SUM(C53:I53)'
+Row 54: A54='SIANG', J54='=SUM(C54:I54)'
+Row 55: A55='MALAM', J55='=SUM(C55:I55)'
+Row 56: A56='T. MALAM', J56='=+SUM(C56:I56)'
+Row 57: A57='SEWA MOTOR', J57='=+SUM(C57:I57)'
+Row 58: A58='TOTAL', C58='=+SUM(C53:C57)', D58='=+SUM(D53:D57)', E58='=+SUM(E53:E57)', F58='=+SUM(F53:F57)', G58='=+SUM(G53:G57)', H58='=+SUM(H53:H57)', I58='=+SUM(I53:I57)', J58='=+SUM(J53:J57)'
+Row 60: F60='TOTAL', J60='=SUM(J18+J28+J38+J48+J58)'
+Row 61: F61='Terbilang :', G61=<openpyxl.worksheet.formula.ArrayFormula object at 0x0000015E8DF05E80>
+Row 64: A64='Dibuat Oleh ', D64='Menyetujui', H64='Mengetahui'
+Row 68: H68='(Nama Lengkap)'
+Row 69: A69='DRIVER', D69='SPV', H69='PGA Staff'

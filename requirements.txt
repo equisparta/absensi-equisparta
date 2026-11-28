@@ -1,0 +1,5 @@
+﻿streamlit
+firebase-admin
+openpyxl
+pandas
+Pillow
