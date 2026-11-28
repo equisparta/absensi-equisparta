@@ -20,6 +20,179 @@ from rules_engine import (
 )
 from generator import generate_single_employee_file, generate_zip_bundle
 
+# === EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+def _load_wismilak_font(size: int, bold: bool = False):
+    from PIL import ImageFont as _ImageFont
+    candidates = [
+        "C:/Windows/Fonts/segoeuib.ttf" if bold else "C:/Windows/Fonts/segoeui.ttf",
+        "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    for fp in candidates:
+        try:
+            return _ImageFont.truetype(fp, size)
+        except Exception:
+            pass
+    return _ImageFont.load_default()
+
+def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Editorial Theme") -> bytes:
+    import io as _io
+    from PIL import Image as _Image, ImageDraw as _ImageDraw
+
+    cols = [
+        ("NIK", 170),
+        ("Nama", 255),
+        ("Hadir", 90),
+        ("Lembur (Kali)", 140),
+        ("Sakit", 85),
+        ("Izin/Cuti", 115),
+        ("Alpha", 85),
+        ("Libur", 85),
+        ("Total Hari", 115),
+        ("Update Terakhir", 242),
+    ]
+
+    norm_rows = []
+    if rows_data is not None:
+        if hasattr(rows_data, "to_dict"):
+            iterable = rows_data.to_dict(orient="records")
+            for rec in iterable:
+                norm_rows.append([
+                    rec.get("NIK", rec.get("nik", "")),
+                    rec.get("Nama", rec.get("nama", "")),
+                    rec.get("Hadir", rec.get("hadir", 0)),
+                    rec.get("Lembur (Kali)", rec.get("lembur", 0)),
+                    rec.get("Sakit", rec.get("sakit", 0)),
+                    rec.get("Izin/Cuti", rec.get("izin", 0)),
+                    rec.get("Alpha", rec.get("alpha", 0)),
+                    rec.get("Libur", rec.get("libur", 0)),
+                    rec.get("Total Hari", rec.get("total_hari", 0)),
+                    rec.get("Update Terakhir", rec.get("update_terakhir", "")),
+                ])
+        else:
+            for item in rows_data:
+                if isinstance(item, dict):
+                    norm_rows.append([
+                        item.get("NIK", item.get("nik", "")),
+                        item.get("Nama", item.get("nama", "")),
+                        item.get("Hadir", item.get("hadir", 0)),
+                        item.get("Lembur (Kali)", item.get("lembur", 0)),
+                        item.get("Sakit", item.get("sakit", 0)),
+                        item.get("Izin/Cuti", item.get("izin", 0)),
+                        item.get("Alpha", item.get("alpha", 0)),
+                        item.get("Libur", item.get("libur", 0)),
+                        item.get("Total Hari", item.get("total_hari", 0)),
+                        item.get("Update Terakhir", item.get("update_terakhir", "")),
+                    ])
+                elif isinstance(item, (list, tuple)):
+                    padded = list(item[:10]) + [""] * max(0, 10 - len(item))
+                    norm_rows.append(padded)
+
+    W = 1560
+    banner_h = 96
+    hdr_h = 46
+    row_h = 48
+    top_pad = 122
+    bot_pad = 46
+    H = max(320, top_pad + hdr_h + max(1, len(norm_rows)) * row_h + bot_pad)
+
+    bg_ivory = (247, 244, 238)
+    card_white = (255, 255, 255)
+    burgundy_dark = (88, 12, 20)
+    crimson_brand = (168, 22, 38)
+    gold_accent = (197, 152, 62)
+    row_alt = (252, 249, 244)
+    border_line = (224, 217, 205)
+    ink_dark = (30, 32, 38)
+    ink_muted = (105, 110, 122)
+
+    img = _Image.new("RGB", (W, H), bg_ivory)
+    draw = _ImageDraw.Draw(img)
+
+    f_title = _load_wismilak_font(22, bold=True)
+    f_sub = _load_wismilak_font(13, bold=False)
+    f_hdr = _load_wismilak_font(14, bold=True)
+    f_cell = _load_wismilak_font(14, bold=False)
+    f_cell_b = _load_wismilak_font(14, bold=True)
+    f_foot = _load_wismilak_font(12, bold=False)
+
+    draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
+    draw.rectangle([0, banner_h - 5, W, banner_h], fill=gold_accent)
+    draw.text((36, 20), title_text, fill=card_white, font=f_title)
+    draw.text((36, 54), f"{subtitle_text}  ?  Total Personel: {len(norm_rows)}", fill=(238, 214, 158), font=f_sub)
+
+    badge_w, badge_h = 210, 36
+    bx0, by0 = W - 36 - badge_w, 30
+    draw.rounded_rectangle([bx0, by0, bx0 + badge_w, by0 + badge_h], radius=6, fill=crimson_brand, outline=gold_accent, width=1)
+    draw.text((bx0 + 18, by0 + 10), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
+
+    tx0, ty0, tx1, ty1 = 36, top_pad, W - 36, H - 34
+    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=8, fill=card_white, outline=border_line, width=2)
+
+    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=8, fill=crimson_brand)
+    draw.rectangle([tx0, ty0 + hdr_h - 8, tx1, ty0 + hdr_h], fill=crimson_brand)
+    draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=2)
+
+    cx = tx0
+    for col_title, cw in cols:
+        draw.text((cx + 14, ty0 + 14), col_title, fill=card_white, font=f_hdr)
+        if cx > tx0:
+            draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
+        cx += cw
+
+    y_curr = ty0 + hdr_h
+    for idx, rdata in enumerate(norm_rows):
+        fill_r = card_white if idx % 2 == 0 else row_alt
+        draw.rectangle([tx0 + 1, y_curr, tx1 - 1, y_curr + row_h], fill=fill_r)
+        draw.line([(tx0 + 1, y_curr + row_h), (tx1 - 1, y_curr + row_h)], fill=border_line, width=1)
+        cx = tx0
+        for c_idx, (_, cw) in enumerate(cols):
+            val = rdata[c_idx]
+            txt = "" if val is None else str(val)
+            font_use = f_cell_b if c_idx in (0, 1, 8) else f_cell
+            color_use = ink_dark
+            if c_idx == 0:
+                color_use = burgundy_dark
+            elif c_idx == 2:
+                color_use = (24, 118, 66)
+            elif c_idx == 3:
+                try:
+                    if float(val) > 0:
+                        color_use = (146, 96, 12)
+                except Exception:
+                    pass
+            elif c_idx in (4, 5, 6):
+                try:
+                    if float(val) > 0:
+                        color_use = crimson_brand
+                except Exception:
+                    pass
+            elif c_idx == 9:
+                color_use = ink_muted
+            draw.text((cx + 14, y_curr + 15), txt, fill=color_use, font=font_use)
+            if cx > tx0:
+                draw.line([(cx, y_curr), (cx, y_curr + row_h)], fill=border_line, width=1)
+            cx += cw
+        y_curr += row_h
+
+    draw.text((36, H - 22), "EQUISPARTA  ?  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
+
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+def _render_wismilak_png_download_button(rows_data, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "?? Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn"):
+    png_bytes = _render_wismilak_absensi_png(rows_data)
+    st.download_button(
+        label=label,
+        data=png_bytes,
+        file_name=file_name,
+        mime="image/png",
+        key=key,
+    )
+# === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+
+
 # === EQUISPARTA_SC_ABSEN_ONLY_NO_PREVIEW ===
 def _sc_force_absen_only_payload(payload):
     """Bersihkan data lembur & nonaktifkan mode preview pada payload Sales Coordinator."""
