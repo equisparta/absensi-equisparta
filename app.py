@@ -1,3 +1,4 @@
+import re
 import streamlit as st
 import base64
 import json
@@ -242,6 +243,7 @@ _REF_ORDER_BY_NAME = {nm.strip().lower(): idx for idx, (_, nm) in enumerate(TEAM
 _REF_ORDER_BY_NIK = {nik.strip(): idx for idx, (nik, _) in enumerate(TEAM_ORDER_REF)}
 
 def _extract_peg_or_sos(text_val: str) -> str:
+    import re
     s = str(text_val or "").strip()
     if not s:
         return ""
