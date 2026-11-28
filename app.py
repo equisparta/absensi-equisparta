@@ -530,8 +530,8 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
 
 
 if role == "Sales Coordinator":
-    tab_absen, tab_lembur, tab_sakit, tab_kalender = st.tabs([
-        "✅ Absensi Harian", "🌙 Input Lembur", "🏥 Surat Sakit", "📅 Kalender Libur"
+    tab_absen, tab_lembur, tab_sakit = st.tabs([
+        "✅ Absensi Harian", "🌙 Input Lembur", "🏥 Surat Sakit"
     ])
 
     with tab_absen:
@@ -674,30 +674,8 @@ if role == "Sales Coordinator":
                     st.success("Surat sakit berhasil dilampirkan!")
                     st.rerun()
 
-    with tab_kalender:
-        st.markdown("**Setting Hari Libur Non-Minggu (1x per Periode Cut-Off)**")
-        non_sundays = [d for d in cutoff_dates if d.weekday() != 6]
-        tgl_libur = st.selectbox("Pilih Tanggal Libur", non_sundays, format_func=lambda d: f"{HARI_INDO[d.weekday()]}, {d.strftime('%d %b %Y')}")
-        ket_libur = st.text_input("Keterangan Libur", value="Cuti Bersama PT. Gawih Jaya")
-        c_cal1, c_cal2 = st.columns(2)
-        with c_cal1:
-            if st.button("➕ Tambah Libur", use_container_width=True):
-                holidays[tgl_libur.isoformat()] = ket_libur.strip() or "Libur Nasional"
-                ok_h, _, _ = safe_db_call(save_holidays, spv_uid, period_key, holidays)
-                if not ok_h:
-                    queue_sync_op("holidays", {"spv_uid": spv_uid, "period_key": period_key, "dates": dict(holidays)})
-                st.rerun()
-        with c_cal2:
-            if st.button("🗑️ Hapus Libur Tanggal Ini", use_container_width=True):
-                holidays.pop(tgl_libur.isoformat(), None)
-                ok_h, _, _ = safe_db_call(save_holidays, spv_uid, period_key, holidays)
-                if not ok_h:
-                    queue_sync_op("holidays", {"spv_uid": spv_uid, "period_key": period_key, "dates": dict(holidays)})
-                st.rerun()
+    # Fitur kalender libur dinonaktifkan pada akun Sales Coordinator
 
-        if holidays:
-            for h_iso, h_ket in sorted(holidays.items()):
-                st.write(f"• `{h_iso}` : **{h_ket}**")
 
 
 
