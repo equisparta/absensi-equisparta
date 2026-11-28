@@ -238,13 +238,43 @@ TEAM_ORDER_REF = [
     ("72201039", "Devan Yorlandha"),
 ]
 
-_REF_NIK_BY_NAME = {nm.strip().lower(): nik.strip() for nik, nm in TEAM_ORDER_REF}
+_REF_ORDER_BY_NAME = {nm.strip().lower(): idx for idx, (_, nm) in enumerate(TEAM_ORDER_REF)}
+_REF_ORDER_BY_NIK = {nik.strip(): idx for idx, (nik, _) in enumerate(TEAM_ORDER_REF)}
+
+def _extract_peg_or_sos(text_val: str) -> str:
+    s = str(text_val or "").strip()
+    if not s:
+        return ""
+    m = re.search(r"((?:PEG|SOS)[A-Za-z0-9_-]+)", s, flags=re.IGNORECASE)
+    if m:
+        return m.group(1).strip()
+    return ""
 
 def _resolve_clean_nik(raw_dict: dict, nama_val: str = "", fallback_id: str = "") -> str:
     d = raw_dict if isinstance(raw_dict, dict) else {}
+    fb = str(fallback_id or d.get("doc_id") or d.get("id") or "").strip()
+
+    # 1. Cari nomor pegawai yang mengandung PEG atau SOS pada field maupun doc_id/id
+    candidate_keys = (
+        "no_pegawai", "nomor_pegawai", "nik_pegawai", "kode_pegawai",
+        "no_induk", "nomor_induk", "nip", "NIP", "nik", "NIK",
+        "nik_karyawan", "id_karyawan", "kode_karyawan", "kode", "id", "doc_id"
+    )
+    for k in candidate_keys:
+        val = d.get(k)
+        if val is not None:
+            peg_sos = _extract_peg_or_sos(str(val))
+            if peg_sos:
+                return peg_sos
+
+    peg_sos_fb = _extract_peg_or_sos(fb)
+    if peg_sos_fb:
+        return peg_sos_fb
+
+    # 2. Jika tidak ada PEG/SOS, ambil field non-ID-sales yang bersih tanpa prefix workspace
     for k in (
-        "nik", "NIK", "nik_karyawan", "nik_pegawai", "no_nik",
-        "nomor_nik", "nomor_induk", "nip", "NIP", "kode_karyawan", "id_karyawan"
+        "no_pegawai", "nomor_pegawai", "nik_pegawai", "kode_pegawai",
+        "no_induk", "nomor_induk", "nip", "NIP", "nik_karyawan", "kode_karyawan"
     ):
         val = d.get(k)
         if val is not None:
@@ -252,24 +282,27 @@ def _resolve_clean_nik(raw_dict: dict, nama_val: str = "", fallback_id: str = ""
             if s and "_Equisparta" not in s and not s.startswith("SPV-"):
                 return s
 
-    nama_clean = str(nama_val or d.get("nama") or d.get("Nama") or d.get("name") or "").strip().lower()
-    if nama_clean in _REF_NIK_BY_NAME:
-        return _REF_NIK_BY_NAME[nama_clean]
+    # 3. Fallback ke nik/id jika bukan nomor ID sales 8 digit
+    for k in ("nik", "NIK", "id_karyawan"):
+        val = d.get(k)
+        if val is not None:
+            s = str(val).strip()
+            if s and "_Equisparta" not in s and not s.startswith("SPV-") and not re.fullmatch(r"\d{8}", s):
+                return s
 
-    fb = str(fallback_id or d.get("doc_id") or d.get("id") or "").strip()
     if "_PEG" in fb:
         return fb.split("_PEG", 1)[-1].strip()
+    if "_SOS" in fb:
+        return "SOS" + fb.split("_SOS", 1)[-1].strip()
     return fb
 
 def _spv_order_key(nik_val, nama_val):
     nik_s = str(nik_val or "").strip()
     nama_s = str(nama_val or "").strip().lower()
-    nik_idx = {k: i for i, (k, _) in enumerate(TEAM_ORDER_REF)}
-    nama_idx = {v.lower(): i for i, (_, v) in enumerate(TEAM_ORDER_REF)}
-    if nik_s in nik_idx:
-        return (0, nik_idx[nik_s], nama_s)
-    if nama_s in nama_idx:
-        return (0, nama_idx[nama_s], nama_s)
+    if nama_s in _REF_ORDER_BY_NAME:
+        return (0, _REF_ORDER_BY_NAME[nama_s], nama_s)
+    if nik_s in _REF_ORDER_BY_NIK:
+        return (0, _REF_ORDER_BY_NIK[nik_s], nama_s)
     return (1, 999, nama_s)
 
 def _iter_record_entries(records_obj):
@@ -341,16 +374,19 @@ def _build_attendance_preview_df(employees_list, records_obj):
     for nik_ref, nama_ref in TEAM_ORDER_REF:
         found = False
         for m in emp_meta.values():
-            if m["nik"] == nik_ref or m["nama"].lower() == nama_ref.lower():
-                m["nik"] = nik_ref
+            if m["nama"].lower() == nama_ref.lower():
+                if not m["nik"] or m["nik"] == nik_ref:
+                    resolved = _resolve_clean_nik({}, nama_val=nama_ref, fallback_id=m.get("eid", ""))
+                    if resolved:
+                        m["nik"] = resolved
                 if not m["nama"]:
                     m["nama"] = nama_ref
                 found = True
                 break
         if not found:
-            emp_meta[nik_ref] = {
-                "eid": nik_ref,
-                "nik": nik_ref,
+            emp_meta[nama_ref] = {
+                "eid": nama_ref,
+                "nik": "",
                 "nama": nama_ref,
                 "hadir": 0,
                 "lembur": 0,
@@ -539,6 +575,7 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
         df_tim = _pd.DataFrame(tim_rows)
         st.dataframe(df_tim, use_container_width=True, hide_index=True)
 # === END_EQUISPARTA_SPV_PREVIEW_BLOCK ===
+
 
 
 
