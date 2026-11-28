@@ -1,4 +1,4 @@
-import re
+﻿import re
 import streamlit as st
 import base64
 import json
@@ -397,7 +397,7 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     W = sum(c[1] for c in cols) + 80
     banner_h = 132
     hdr_h = 82
-    row_h = 108
+    row_h = 128
     top_pad = 158
     bot_pad = 60
     H = max(440, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
@@ -420,9 +420,9 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     f_hdr = _load_wismilak_font(27, bold=True)
     f_text = _load_wismilak_font(28, bold=False)
     f_text_b = _load_wismilak_font(28, bold=True)
-    # Font angka 44 pt (> 2x dari 21 pt)
-    f_num = _load_wismilak_font(44, bold=False)
-    f_num_b = _load_wismilak_font(44, bold=True)
+    # Font angka diperbesar agar lebih mudah dibaca
+    f_num = _load_wismilak_font(60, bold=False)
+    f_num_b = _load_wismilak_font(60, bold=True)
     f_foot = _load_wismilak_font(23, bold=False)
 
     today_str = _dt.date.today().strftime("%d %b %Y")
@@ -462,7 +462,7 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
             is_num_col = c_idx in (2, 3, 4, 5, 6, 7, 8)
             if is_num_col:
                 fnt = f_num_b if c_idx == 8 else f_num
-                y_off = 25
+                y_off = 31
             else:
                 fnt = f_text_b if c_idx in (0, 1) else f_text
                 y_off = 34
@@ -589,7 +589,7 @@ def _render_kegiatan_sc_input(label: str = "Kegiatan Lembur (Maks. 10 kata / 70 
 # === END_EQUISPARTA_KEGIATAN_LIMIT_UI ===
 
 
-st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="📋", layout="centered")
+st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="ðŸ“‹", layout="centered")
 
 def img_file_to_b64(uploaded_file, max_dim=900):
     if not uploaded_file:
@@ -705,7 +705,7 @@ role = st.session_state.role
 
 col_top1, col_top2 = st.columns([3, 1])
 with col_top1:
-    st.markdown(f"### 📋 Absensi & Form Tunjangan ({role})")
+    st.markdown(f"### ðŸ“‹ Absensi & Form Tunjangan ({role})")
     st.caption(f"Workspace: `{st.session_state.spv_code}`")
 with col_top2:
     if st.button("Keluar"):
@@ -731,7 +731,7 @@ with c_per2:
 
 period_key = f"{sel_year}-{sel_month:02d}"
 cutoff_dates = generate_cutoff_dates(sel_year, sel_month)
-st.info(f"📅 **Periode Cut-Off:** {cutoff_dates[0].strftime('%d %b %Y')} s/d {cutoff_dates[-1].strftime('%d %b %Y')} ({len(cutoff_dates)} hari)")
+st.info(f"ðŸ“… **Periode Cut-Off:** {cutoff_dates[0].strftime('%d %b %Y')} s/d {cutoff_dates[-1].strftime('%d %b %Y')} ({len(cutoff_dates)} hari)")
 
 if st.session_state.pending_sync_queue:
     st.warning(f"**Antrean Sinkronisasi Sinyal Buruk:** {len(st.session_state.pending_sync_queue)} data menunggu terkirim ke database.")
@@ -795,7 +795,7 @@ for emp in employees:
             missing_sakit_alerts.append(f"**{emp['nama']}** ({d.day} {BULAN_INDO[d.month]})")
 
 if missing_sakit_alerts:
-    st.warning("⚠️ **Audit Surat Sakit Belum Dilampirkan:** " + ", ".join(missing_sakit_alerts))
+    st.warning("âš ï¸ **Audit Surat Sakit Belum Dilampirkan:** " + ", ".join(missing_sakit_alerts))
 
 
 
@@ -1338,7 +1338,7 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
 
 if role == "Sales Coordinator":
     tab_absen, tab_lembur, tab_sakit = st.tabs([
-        "✅ Absensi Harian", "🌙 Input Lembur", "🏥 Surat Sakit"
+        "âœ… Absensi Harian", "ðŸŒ™ Input Lembur", "ðŸ¥ Surat Sakit"
     ])
 
     with tab_absen:
@@ -1355,7 +1355,7 @@ if role == "Sales Coordinator":
             hari_nama = HARI_INDO[tgl_pilih.weekday()]
             libur_ket = holidays.get(tgl_str)
 
-            st.markdown(f"**Hari: {hari_nama}**" + (f" — 🔴 *Libur Kalender: {libur_ket}*" if libur_ket else ""))
+            st.markdown(f"**Hari: {hari_nama}**" + (f" â€” ðŸ”´ *Libur Kalender: {libur_ket}*" if libur_ket else ""))
 
             with st.form("form_absen_harian"):
                 status_inputs = {}
@@ -1373,7 +1373,7 @@ if role == "Sales Coordinator":
                     col_n, col_s = st.columns([2, 2])
                     with col_n:
                         st.markdown(f"**{emp['nama']}**")
-                        st.caption(f"{emp.get('jabatan')} • {emp.get('district', '-')}" + (" 🔒" if is_locked else ""))
+                        st.caption(f"{emp.get('jabatan')} â€¢ {emp.get('district', '-')}" + (" ðŸ”’" if is_locked else ""))
                     with col_s:
                         status_inputs[emp_id] = st.selectbox(
                             f"Status {emp_id}",
@@ -1383,7 +1383,7 @@ if role == "Sales Coordinator":
                             label_visibility="collapsed"
                         )
 
-                if st.form_submit_button("💾 Simpan Absensi Hari Ini", type="primary", use_container_width=True):
+                if st.form_submit_button("ðŸ’¾ Simpan Absensi Hari Ini", type="primary", use_container_width=True):
                     for emp_id, st_val in status_inputs.items():
                         if not approvals_map.get(emp_id, {}).get("approved", False):
                             payload = {"status": st_val}
@@ -1449,7 +1449,7 @@ if role == "Sales Coordinator":
                 pilih_1 = st.selectbox("Pilih Karyawan", eligible_lembur, format_func=lambda e: f"{e['nama']} ({e['jabatan']})")
                 selected_emp_ids = [pilih_1["doc_id"]]
 
-        if st.button("🌙 Simpan Data Lembur", type="primary", use_container_width=True):
+        if st.button("ðŸŒ™ Simpan Data Lembur", type="primary", use_container_width=True):
             if not alasan_lembur.strip():
                 st.error("Isi alasan/kegiatan lembur terlebih dahulu.")
             elif not selected_emp_ids:
@@ -1484,7 +1484,7 @@ if role == "Sales Coordinator":
                 key="tgl_sakit"
             )
             foto_sakit = st.file_uploader("Upload Foto Surat Dokter / Izin Sakit", type=["jpg", "jpeg", "png"])
-            if st.button("📎 Lampirkan Surat Sakit", type="primary", use_container_width=True):
+            if st.button("ðŸ“Ž Lampirkan Surat Sakit", type="primary", use_container_width=True):
                 if not foto_sakit:
                     st.error("Pilih foto surat sakit terlebih dahulu.")
                 else:
@@ -1510,18 +1510,18 @@ if role == "Sales Coordinator":
 
 else:
     tab_approve, tab_master, tab_spv, tab_kalender_spv = st.tabs([
-        "✅ Approval & Download", "👥 Master Tim & TTD", "👔 Profil SPV", "📅 Kalender Libur"
+        "âœ… Approval & Download", "ðŸ‘¥ Master Tim & TTD", "ðŸ‘” Profil SPV", "ðŸ“… Kalender Libur"
     ])
 
     with tab_approve:
         st.subheader("Review & Approval Form Tunjangan")
 
         render_spv_approval_preview(employees, all_records, approvals_map)
-        with st.expander("⚡ APPROVE SEMUA TIM SEKALIGUS", expanded=False):
+        with st.expander("âš¡ APPROVE SEMUA TIM SEKALIGUS", expanded=False):
             st.warning(f"Konfirmasi: Anda akan menyetujui seluruh **{len(employees)} anggota tim** pada periode **{period_key}** dan membubuhkan tanda tangan digital **{spv_profile.get('nama')}**.")
             note_all = st.text_input("Catatan Konfirmasi Approval Massal (Opsional)", key="note_all")
             confirm_all = st.checkbox("Saya menyatakan seluruh data absensi & lembur tim sudah valid.", key="chk_all")
-            if st.button("✅ Konfirmasi & Approve Semua", type="primary", disabled=not confirm_all):
+            if st.button("âœ… Konfirmasi & Approve Semua", type="primary", disabled=not confirm_all):
                 for emp in employees:
                     set_approval(spv_uid, period_key, emp["doc_id"], True, note_all)
                 st.success("Seluruh tim berhasil di-Approve!")
@@ -1533,25 +1533,25 @@ else:
             eid = emp["doc_id"]
             app_info = approvals_map.get(eid, {})
             is_app = app_info.get("approved", False)
-            badge = "🟢 APPROVED" if is_app else "🟡 PENDING"
+            badge = "ðŸŸ¢ APPROVED" if is_app else "ðŸŸ¡ PENDING"
 
             with st.container(border=True):
                 c1, c2 = st.columns([3, 2])
                 with c1:
-                    st.markdown(f"**{emp['nama']}** — {badge}")
+                    st.markdown(f"**{emp['nama']}** â€” {badge}")
                     st.caption(f"{emp.get('jabatan')} | {emp.get('vendor', 'PT. SIM')} | Zona: {emp.get('district', '-')}")
                     if is_app and app_info.get("note"):
                         st.caption(f"Catatan SPV: _{app_info.get('note')}_")
                 with c2:
                     if not is_app:
-                        with st.popover("✅ Approve"):
+                        with st.popover("âœ… Approve"):
                             st.write(f"Setujui form **{emp['nama']}**")
                             note_1 = st.text_input("Catatan (opsional)", key=f"note_{eid}")
                             if st.button("Konfirmasi Approve", key=f"btn_app_{eid}", type="primary"):
                                 set_approval(spv_uid, period_key, eid, True, note_1)
                                 st.rerun()
                     else:
-                        if st.button("↩️ Batalkan Approve", key=f"btn_unapp_{eid}"):
+                        if st.button("â†©ï¸ Batalkan Approve", key=f"btn_unapp_{eid}"):
                             set_approval(spv_uid, period_key, eid, False)
                             st.rerun()
 
@@ -1559,8 +1559,8 @@ else:
         st.divider()
         _render_single_employee_download_section(employees, spv_profile, cutoff_dates, all_records, holidays, approvals_map, period_key)
         st.divider()
-        st.subheader("📦 Download Laporan Terpadu (Excel + PDF)")
-        if st.button("🚀 Generate & Siapkan File ZIP (Excel + PDF)", type="primary", use_container_width=True):
+        st.subheader("ðŸ“¦ Download Laporan Terpadu (Excel + PDF)")
+        if st.button("ðŸš€ Generate & Siapkan File ZIP (Excel + PDF)", type="primary", use_container_width=True):
             if not employees:
                 st.error("Belum ada data karyawan.")
             else:
@@ -1573,7 +1573,7 @@ else:
 
         if "ready_zip" in st.session_state:
             st.download_button(
-                label=f"⬇️ Download Paket_Tunjangan_SPL_{period_key}.zip",
+                label=f"â¬‡ï¸ Download Paket_Tunjangan_SPL_{period_key}.zip",
                 data=st.session_state["ready_zip"],
                 file_name=f"Paket_Tunjangan_SPL_{period_key}.zip",
                 mime="application/zip",
@@ -1723,14 +1723,14 @@ else:
         ket_libur_s = st.text_input("Keterangan Libur", value="Cuti Bersama PT. Gawih Jaya", key="ket_lib_spv")
         c_cs1, c_cs2 = st.columns(2)
         with c_cs1:
-            if st.button("➕ Tambah Libur", key="add_lib_spv", use_container_width=True):
+            if st.button("âž• Tambah Libur", key="add_lib_spv", use_container_width=True):
                 holidays[tgl_libur_s.isoformat()] = ket_libur_s.strip() or "Libur Nasional"
                 ok_h, _, _ = safe_db_call(save_holidays, spv_uid, period_key, holidays)
                 if not ok_h:
                     queue_sync_op("holidays", {"spv_uid": spv_uid, "period_key": period_key, "dates": dict(holidays)})
                 st.rerun()
         with c_cs2:
-            if st.button("🗑️ Hapus Libur", key="del_lib_spv", use_container_width=True):
+            if st.button("ðŸ—‘ï¸ Hapus Libur", key="del_lib_spv", use_container_width=True):
                 holidays.pop(tgl_libur_s.isoformat(), None)
                 ok_h, _, _ = safe_db_call(save_holidays, spv_uid, period_key, holidays)
                 if not ok_h:
@@ -1739,4 +1739,4 @@ else:
 
         if holidays:
             for h_iso, h_ket in sorted(holidays.items()):
-                st.write(f"• `{h_iso}` : **{h_ket}**")
+                st.write(f"â€¢ `{h_iso}` : **{h_ket}**")
