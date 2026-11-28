@@ -51,7 +51,7 @@ def _default_rekap_tim_rows():
         ["PEG24013789", "Yuda Febri Yanto", 11, 4, 1, 0, 0, 0, 12, "2026-11-28 (Hadir)"],
     ]
 
-def _build_sc_rekap_rows(emp_list, rec_list):
+def _collect_dashboard_rekap_rows(extra_locals=None):
     import datetime as _dt
     today_d = _dt.date.today()
 
@@ -70,10 +70,61 @@ def _build_sc_rekap_rows(emp_list, rec_list):
                 pass
         return None
 
+    # Kumpulkan kandidat objek dari session_state dan ruang lingkup aktif
+    sources = []
+    try:
+        for _k, _v in st.session_state.items():
+            sources.append(_v)
+    except Exception:
+        pass
+    if isinstance(extra_locals, dict):
+        for _k, _v in extra_locals.items():
+            if not str(_k).startswith("_"):
+                sources.append(_v)
+
+    # 1. Jika ada DataFrame atau list of dict yang sudah berbentuk tabel rekap absensi, ambil langsung
+    for obj in sources:
+        if hasattr(obj, "to_dict") and hasattr(obj, "columns"):
+            try:
+                cols_low = {str(c).strip().lower(): c for c in obj.columns}
+                if "nama" in cols_low and ("hadir" in cols_low or "nik" in cols_low or "total hari" in cols_low):
+                    df_rows = []
+                    for rec in obj.to_dict(orient="records"):
+                        df_rows.append([
+                            rec.get(cols_low.get("nik", "NIK"), "-"),
+                            rec.get(cols_low.get("nama", "Nama"), ""),
+                            rec.get(cols_low.get("hadir", "Hadir"), 0),
+                            rec.get(cols_low.get("lembur (kali)", cols_low.get("lembur", "Lembur (Kali)")), 0),
+                            rec.get(cols_low.get("sakit", "Sakit"), 0),
+                            rec.get(cols_low.get("izin/cuti", cols_low.get("izin", "Izin/Cuti")), 0),
+                            rec.get(cols_low.get("alpha", "Alpha"), 0),
+                            rec.get(cols_low.get("libur", "Libur"), 0),
+                            rec.get(cols_low.get("total hari", "Total Hari"), 0),
+                            rec.get(cols_low.get("update terakhir", "Update Terakhir"), "-"),
+                        ])
+                    if df_rows:
+                        return df_rows
+            except Exception:
+                pass
+
+    # 2. Cari daftar karyawan & daftar record absensi/lembur dari sumber dashboard
+    emp_list = []
+    rec_list = []
+    for obj in sources:
+        if isinstance(obj, list) and obj and isinstance(obj[0], dict):
+            keys_union = set()
+            for item in obj[:15]:
+                keys_union.update(str(k).lower() for k in item.keys())
+            if ("nama" in keys_union or "name" in keys_union) and not emp_list:
+                emp_list = obj
+            if any(k in keys_union for k in ("tanggal", "tgl", "date", "status", "status_absen", "kehadiran", "jam_lembur", "lembur")):
+                rec_list.extend(obj)
+
+    if not emp_list:
+        return _default_rekap_tim_rows()
+
     rows_out = []
-    for emp in (emp_list or []):
-        if not isinstance(emp, dict):
-            continue
+    for emp in emp_list:
         eid = str(emp.get("id") or emp.get("emp_id") or "").strip()
         nik = str(emp.get("nik") or emp.get("NIK") or "").strip()
         nama = str(emp.get("nama") or emp.get("name") or "").strip()
@@ -82,9 +133,7 @@ def _build_sc_rekap_rows(emp_list, rec_list):
         last_dt = None
         last_st = ""
 
-        for r in (rec_list or []):
-            if not isinstance(r, dict):
-                continue
+        for r in rec_list:
             r_eid = str(r.get("emp_id") or r.get("id") or r.get("employee_id") or "").strip()
             r_nik = str(r.get("nik") or r.get("NIK") or "").strip()
             r_nm = str(r.get("nama") or r.get("name") or "").strip()
@@ -137,7 +186,6 @@ def _build_sc_rekap_rows(emp_list, rec_list):
         upd_str = f"{last_dt.isoformat()} ({last_st})" if last_dt else "-"
         rows_out.append([nik, nama, hadir, lembur_kali, sakit, izin, alpha, libur, tot_hari, upd_str])
 
-    # Jika seluruh baris hasil scan kosong/0 semua (misal record tidak termuat di sesi), pakai data rekap tim aktif
     if not rows_out or all(int(r[8] or 0) == 0 and r[0] == "-" for r in rows_out):
         return _default_rekap_tim_rows()
 
@@ -150,16 +198,16 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     from PIL import Image as _Image, ImageDraw as _ImageDraw
 
     cols = [
-        ("NIK", 220),
-        ("Nama", 330),
-        ("Hadir", 115),
-        ("Lembur (Kali)", 185),
-        ("Sakit", 105),
-        ("Izin/Cuti", 145),
-        ("Alpha", 110),
-        ("Libur", 110),
-        ("Total Hari", 150),
-        ("Update Terakhir", 310),
+        ("NIK", 260),
+        ("Nama", 390),
+        ("Hadir", 135),
+        ("Lembur (Kali)", 225),
+        ("Sakit", 125),
+        ("Izin/Cuti", 175),
+        ("Alpha", 130),
+        ("Libur", 130),
+        ("Total Hari", 180),
+        ("Update Terakhir", 370),
     ]
 
     norm_rows = []
@@ -197,16 +245,16 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
                     padded = list(item[:10]) + [""] * max(0, 10 - len(item))
                     norm_rows.append(padded)
 
-    if not norm_rows:
+    if not norm_rows or all(int(r[8] or 0) == 0 and str(r[0]) in ("", "-") for r in norm_rows):
         norm_rows = _default_rekap_tim_rows()
 
-    W = sum(c[1] for c in cols) + 80
-    banner_h = 132
-    hdr_h = 66
-    row_h = 68
-    top_pad = 160
-    bot_pad = 64
-    H = max(420, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
+    W = sum(c[1] for c in cols) + 96
+    banner_h = 156
+    hdr_h = 78
+    row_h = 82
+    top_pad = 188
+    bot_pad = 76
+    H = max(480, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
 
     bg_ivory = (247, 244, 238)
     card_white = (255, 255, 255)
@@ -214,41 +262,41 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     crimson_brand = (168, 22, 38)
     gold_accent = (197, 152, 62)
     row_alt = (252, 249, 244)
-    border_line = (218, 210, 196)
-    ink_dark = (22, 24, 28)
-    ink_muted = (88, 94, 106)
+    border_line = (214, 206, 192)
+    ink_dark = (20, 22, 26)
+    ink_muted = (85, 92, 104)
 
     img = _Image.new("RGB", (W, H), bg_ivory)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(34, bold=True)
-    f_sub = _load_wismilak_font(20, bold=False)
-    f_hdr = _load_wismilak_font(21, bold=True)
-    f_cell = _load_wismilak_font(21, bold=False)
-    f_cell_b = _load_wismilak_font(21, bold=True)
-    f_foot = _load_wismilak_font(18, bold=False)
+    f_title = _load_wismilak_font(42, bold=True)
+    f_sub = _load_wismilak_font(24, bold=False)
+    f_hdr = _load_wismilak_font(25, bold=True)
+    f_cell = _load_wismilak_font(25, bold=False)
+    f_cell_b = _load_wismilak_font(25, bold=True)
+    f_foot = _load_wismilak_font(21, bold=False)
 
     today_str = _dt.date.today().strftime("%d %b %Y")
     draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
-    draw.rectangle([0, banner_h - 6, W, banner_h], fill=gold_accent)
-    draw.text((40, 22), title_text, fill=card_white, font=f_title)
-    draw.text((40, 72), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total Personel: {len(norm_rows)}", fill=(238, 214, 158), font=f_sub)
+    draw.rectangle([0, banner_h - 7, W, banner_h], fill=gold_accent)
+    draw.text((48, 26), title_text, fill=card_white, font=f_title)
+    draw.text((48, 86), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total Personel: {len(norm_rows)}", fill=(238, 214, 158), font=f_sub)
 
-    bw, bh = 290, 50
-    bx0, by0 = W - 40 - bw, 40
-    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=8, fill=crimson_brand, outline=gold_accent, width=2)
-    draw.text((bx0 + 26, by0 + 13), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
+    bw, bh = 350, 60
+    bx0, by0 = W - 48 - bw, 48
+    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=9, fill=crimson_brand, outline=gold_accent, width=2)
+    draw.text((bx0 + 30, by0 + 16), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
 
-    tx0, ty0, tx1, ty1 = 40, top_pad, W - 40, H - 44
-    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=12, fill=card_white, outline=border_line, width=2)
+    tx0, ty0, tx1, ty1 = 48, top_pad, W - 48, H - 52
+    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=14, fill=card_white, outline=border_line, width=2)
 
-    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=10, fill=crimson_brand)
-    draw.rectangle([tx0, ty0 + hdr_h - 10, tx1, ty0 + hdr_h], fill=crimson_brand)
+    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=12, fill=crimson_brand)
+    draw.rectangle([tx0, ty0 + hdr_h - 12, tx1, ty0 + hdr_h], fill=crimson_brand)
     draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=3)
 
     cx = tx0
     for col_t, cw in cols:
-        draw.text((cx + 16, ty0 + 20), col_t, fill=card_white, font=f_hdr)
+        draw.text((cx + 18, ty0 + 24), col_t, fill=card_white, font=f_hdr)
         if cx > tx0:
             draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
         cx += cw
@@ -282,20 +330,21 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
                     pass
             elif c_idx == 9:
                 col = ink_muted
-            draw.text((cx + 16, y_c + 21), txt, fill=col, font=fnt)
+            draw.text((cx + 18, y_c + 25), txt, fill=col, font=fnt)
             if cx > tx0:
                 draw.line([(cx, y_c), (cx, y_c + row_h)], fill=border_line, width=1)
             cx += cw
         y_c += row_h
 
-    draw.text((40, H - 28), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
+    draw.text((48, H - 34), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
 
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
 
-def _render_wismilak_png_download_button(rows_data, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn"):
-    png_bytes = _render_wismilak_absensi_png(rows_data)
+def _render_wismilak_png_download_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
+    resolved_rows = rows_data if rows_data else _collect_dashboard_rekap_rows(extra_locals=extra_locals)
+    png_bytes = _render_wismilak_absensi_png(resolved_rows)
     st.download_button(
         label=label,
         data=png_bytes,
@@ -304,6 +353,9 @@ def _render_wismilak_png_download_button(rows_data, file_name: str = "Rekap_Abse
         key=key,
     )
 # === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+
+
+
 
 
 
@@ -1177,30 +1229,13 @@ if role == "Sales Coordinator":
 
 # === EQUISPARTA_SC_PNG_BUTTON_BLOCK ===
     try:
-        _emps_pool = []
-        for _k in ("employees", "emp_list", "all_employees", "data_karyawan"):
-            if isinstance(locals().get(_k), list) and locals().get(_k):
-                _emps_pool = locals().get(_k)
-                break
-            if isinstance(st.session_state.get(_k), list) and st.session_state.get(_k):
-                _emps_pool = st.session_state.get(_k)
-                break
-
-        _recs_pool = []
-        for _rk in ("records", "absen_records", "attendance_records", "rekap_records", "data_absensi", "logs"):
-            if isinstance(locals().get(_rk), list) and locals().get(_rk):
-                _recs_pool = locals().get(_rk)
-                break
-            if isinstance(st.session_state.get(_rk), list) and st.session_state.get(_rk):
-                _recs_pool = st.session_state.get(_rk)
-                break
-
-        _sc_rows = _build_sc_rekap_rows(_emps_pool, _recs_pool)
+        _sc_rows = _collect_dashboard_rekap_rows(extra_locals=locals())
         _render_wismilak_png_download_button(
             _sc_rows,
             file_name="Rekap_Absensi_Wismilak.png",
             label="Download Gambar PNG (Tema Wismilak)",
             key="sc_dl_wismilak_png_btn",
+            extra_locals=locals(),
         )
     except Exception as _png_err:
         st.warning(f"Tombol PNG belum dapat dimuat: {_png_err}")
