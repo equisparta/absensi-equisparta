@@ -5,16 +5,42 @@ import json
 import os
 
 def init_db():
-    if not firebase_admin._apps:
-        if os.path.exists("firebase_key.json"):
-            cred = credentials.Certificate("firebase_key.json")
-        elif (os.path.exists(".streamlit/secrets.toml") and "firebase" in st.secrets):
-            key_dict = json.loads(st.secrets["firebase"]["certificate"])
-            cred = credentials.Certificate(key_dict)
-        else:
-            raise FileNotFoundError("File firebase_key.json tidak ditemukan!")
+    import json
+    import os
+    import streamlit as st
+
+    if firebase_admin._apps:
+        return firestore.client()
+
+    # 1. Coba dari Streamlit Secrets [firebase]
+    try:
+        if hasattr(st, "secrets") and "firebase" in st.secrets:
+            raw_fb = dict(st.secrets["firebase"])
+            if "private_key" in raw_fb and isinstance(raw_fb["private_key"], str):
+                raw_fb["private_key"] = raw_fb["private_key"].replace("\\n", "\n")
+            cred = credentials.Certificate(raw_fb)
+            firebase_admin.initialize_app(cred)
+            return firestore.client()
+    except Exception as e:
+        raise RuntimeError(f"Gagal inisialisasi Firebase dari st.secrets: {e}")
+
+    # 2. Coba dari environment variable FIREBASE_CREDENTIALS_JSON
+    env_json = os.environ.get("FIREBASE_CREDENTIALS_JSON")
+    if env_json:
+        cred = credentials.Certificate(json.loads(env_json))
         firebase_admin.initialize_app(cred)
-    return firestore.client()
+        return firestore.client()
+
+    # 3. Fallback ke file lokal firebase_key.json
+    if os.path.exists("firebase_key.json"):
+        cred = credentials.Certificate("firebase_key.json")
+        firebase_admin.initialize_app(cred)
+        return firestore.client()
+
+    raise FileNotFoundError(
+        "File firebase_key.json tidak ditemukan dan [firebase] belum diatur di Streamlit Secrets!"
+    )
+
 
 db = init_db()
 
