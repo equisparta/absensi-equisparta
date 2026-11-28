@@ -453,7 +453,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     # Tempel TTD di sheet TUNJANGAN
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_emp_{emp['doc_id']}.png")
     if emp_ttd_path:
-        if not center_ttd_in_cell(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, max_w=135, max_h=46, span_cols=3, span_rows=2):
+        if not _put_centered_ttd(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, span_cols=3, span_rows=2, max_w=140, max_h=48):
             ws_tunj.add_image(fit_image_to_box(emp_ttd_path, 115, 38), f"A{ttd_emp_row}")
 
     spv_ttd_path = None
@@ -461,7 +461,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         ws_tunj.cell(spv_name_row, 4).value = spv.get("nama", "Supervisor")
         spv_ttd_path = decode_base64_to_temp_png(spv.get("signature_b64"), "/tmp/ttd_spv_global.png")
         if spv_ttd_path:
-            if not center_ttd_in_cell(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, max_w=135, max_h=46, span_cols=2, span_rows=2):
+            if not _put_centered_ttd(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, span_cols=2, span_rows=2, max_w=140, max_h=48):
                 ws_tunj.add_image(fit_image_to_box(spv_ttd_path, 115, 38), f"D{ttd_spv_row}")
 
     # 5. Isi Sheet LEMBUR (SPL)
@@ -695,3 +695,142 @@ def generate_single_employee_file(emp, spv_profile, cutoff_dates, all_records, h
         mem = _io.BytesIO(buf.getvalue())
         return mem.getvalue(), f"Form_{safe_nama}_{eid}.zip", "application/zip"
 # === END_EQUISPARTA_SINGLE_FILE_DOWNLOAD ===
+
+# === EQUISPARTA_DIRECT_TTD_AND_LEMBUR_OVERRIDE ===
+def _clean_ttd_image_file(raw_path: str, max_w: int = 140, max_h: int = 48):
+    import os as _os
+    from PIL import Image as _Image, ImageOps as _ImageOps
+
+    if not raw_path or not _os.path.exists(raw_path):
+        return None, 0, 0
+
+    try:
+        with _Image.open(raw_path) as im:
+            has_alpha = (
+                im.mode in ("RGBA", "LA")
+                or ("transparency" in getattr(im, "info", {}))
+                or (im.mode == "P" and "transparency" in getattr(im, "info", {}))
+            )
+            if has_alpha:
+                rgba = im.convert("RGBA")
+                white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                rgb = _Image.alpha_composite(white_bg, rgba).convert("RGB")
+            else:
+                rgb = im.convert("RGB")
+
+            w, h = rgb.size
+            if w > 4 and h > 4:
+                corners = [
+                    rgb.getpixel((1, 1)),
+                    rgb.getpixel((w - 2, 1)),
+                    rgb.getpixel((1, h - 2)),
+                    rgb.getpixel((w - 2, h - 2)),
+                ]
+                if sum(1 for r, g, b in corners if (r + g + b) < 60) >= 3:
+                    gray = rgb.convert("L")
+                    if gray.getextrema()[1] > 45:
+                        rgb = _ImageOps.invert(rgb)
+
+            gray_c = rgb.convert("L")
+            mask = _ImageOps.invert(gray_c).point(lambda p: 255 if p > 18 else 0)
+            bbox = mask.getbbox()
+            if bbox:
+                pad = 5
+                x0 = max(0, bbox[0] - pad)
+                y0 = max(0, bbox[1] - pad)
+                x1 = min(w, bbox[2] + pad)
+                y1 = min(h, bbox[3] + pad)
+                if (x1 - x0) >= 6 and (y1 - y0) >= 6:
+                    rgb = rgb.crop((x0, y0, x1, y1))
+
+            g_enh = _ImageOps.autocontrast(rgb.convert("L"), cutoff=1).point(
+                lambda val: 255 if val >= 230 else max(20, int(val * 0.72))
+            ).convert("RGB")
+
+            cw, ch = g_enh.size
+            scale = min(max_w / float(max(1, cw)), max_h / float(max(1, ch)))
+            out_w = max(36, int(round(cw * scale)))
+            out_h = max(24, int(round(ch * scale)))
+            final_im = g_enh.resize((out_w, out_h), _Image.Resampling.LANCZOS)
+            out_path = _os.path.splitext(raw_path)[0] + "_final_ttd.png"
+            final_im.save(out_path, format="PNG")
+            return out_path, out_w, out_h
+    except Exception:
+        return raw_path, max_w, max_h
+
+def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: int, span_rows: int, max_w: int = 140, max_h: int = 48):
+    from openpyxl.drawing.image import Image as _XLImage
+    from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
+    from openpyxl.drawing.xdr import XDRPositiveSize2D
+    from openpyxl.utils import get_column_letter as _get_col_let
+
+    clean_p, tw, th = _clean_ttd_image_file(raw_path, max_w=max_w, max_h=max_h)
+    if not clean_p or tw <= 0 or th <= 0:
+        return False
+
+    col_w_px = 0.0
+    for c in range(col_idx, col_idx + max(1, span_cols)):
+        cw = ws.column_dimensions[_get_col_let(c)].width
+        col_w_px += (float(cw) * 7.2 if cw else 72.0)
+
+    row_h_px = 0.0
+    for r in range(row_idx, row_idx + max(1, span_rows)):
+        rh = ws.row_dimensions[r].height
+        row_h_px += (float(rh) * 1.3333 if rh else 24.0)
+
+    if tw > col_w_px * 0.82 and col_w_px > 20:
+        ratio = (col_w_px * 0.82) / float(tw)
+        tw = max(28, int(round(tw * ratio)))
+        th = max(20, int(round(th * ratio)))
+
+    off_x = max(2.0, (col_w_px - tw) / 2.0)
+    off_y = max(2.0, (row_h_px - th) / 2.0)
+    emu = 9525
+
+    xl_img = _XLImage(clean_p)
+    xl_img.width = tw
+    xl_img.height = th
+    xl_img.anchor = OneCellAnchor(
+        _from=AnchorMarker(
+            col=max(0, col_idx - 1),
+            colOff=int(off_x * emu),
+            row=max(0, row_idx - 1),
+            rowOff=int(off_y * emu),
+        ),
+        ext=XDRPositiveSize2D(cx=int(tw * emu), cy=int(th * emu)),
+    )
+    ws.add_image(xl_img)
+    return True
+
+def _format_lembur_row_clean(ws_lem, r_lbr: int, reason_val: str, spv_path: str, approved: bool):
+    import re as _re
+    from openpyxl.styles import Alignment as _Alignment
+
+    txt = _re.sub(r"\s+", " ", str(reason_val or "")).strip()
+    words = txt.split(" ")
+    if len(words) > 10:
+        txt = " ".join(words[:10]).strip()
+    if len(txt) > 70:
+        txt = txt[:70].rstrip()
+        if " " in txt:
+            cut = txt.rsplit(" ", 1)[0].strip()
+            if len(cut) >= 40:
+                txt = cut
+
+    ws_lem.cell(r_lbr, 7).value = txt
+    cur_gw = ws_lem.column_dimensions["G"].width or 0.0
+    if cur_gw < 46.0:
+        ws_lem.column_dimensions["G"].width = 46.0
+
+    # Beri ruang baris yang aman agar teks 1-2 baris tidak kepotong di atas/bawah
+    ws_lem.row_dimensions[r_lbr].height = 24.0
+    cell_g = ws_lem.cell(r_lbr, 7)
+    cell_g.alignment = _Alignment(
+        horizontal=cell_g.alignment.horizontal if (cell_g.alignment and cell_g.alignment.horizontal) else "center",
+        vertical="center",
+        wrap_text=True,
+    )
+
+    if approved and spv_path:
+        _put_centered_ttd(ws_lem, spv_path, col_idx=8, row_idx=r_lbr, span_cols=1, span_rows=1, max_w=68, max_h=20)
+# === END_EQUISPARTA_DIRECT_TTD_AND_LEMBUR_OVERRIDE ===
