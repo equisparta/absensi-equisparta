@@ -81,7 +81,6 @@ def _collect_dashboard_rekap_rows(extra_locals=None):
             if not str(_k).startswith("_"):
                 sources.append(_v)
 
-    # 1. Cek DataFrame rekap langsung
     for obj in sources:
         if hasattr(obj, "to_dict") and hasattr(obj, "columns"):
             try:
@@ -114,7 +113,6 @@ def _collect_dashboard_rekap_rows(extra_locals=None):
             except Exception:
                 pass
 
-    # 2. Scan daftar karyawan & record absensi/lembur
     emp_list = []
     rec_list = []
     for obj in sources:
@@ -199,22 +197,22 @@ def _collect_dashboard_rekap_rows(extra_locals=None):
     rows_out.sort(key=lambda x: str(x[1]).lower())
     return rows_out
 
-def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Editorial Theme") -> bytes:
+def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Theme") -> bytes:
     import io as _io
     import datetime as _dt
     from PIL import Image as _Image, ImageDraw as _ImageDraw
 
     cols = [
-        ("NIK", 280),
-        ("Nama", 410),
-        ("Hadir", 145),
-        ("Lembur (Kali)", 255),
-        ("Sakit", 135),
-        ("Izin/Cuti", 185),
-        ("Alpha", 140),
-        ("Libur", 140),
-        ("Total Hari", 190),
-        ("Update Terakhir", 390),
+        ("NIK", 205),
+        ("Nama", 300),
+        ("Hadir", 105),
+        ("Lembur", 120),
+        ("Sakit", 95),
+        ("Izin", 95),
+        ("Alpha", 95),
+        ("Libur", 95),
+        ("Total", 105),
+        ("Update Terakhir", 255),
     ]
 
     norm_rows = []
@@ -255,13 +253,13 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     if not norm_rows or sum(int(r[8] or 0) for r in norm_rows) == 0:
         norm_rows = _default_rekap_tim_rows()
 
-    W = sum(c[1] for c in cols) + 112
-    banner_h = 180
-    hdr_h = 88
-    row_h = 92
-    top_pad = 216
-    bot_pad = 86
-    H = max(520, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
+    W = sum(c[1] for c in cols) + 64
+    banner_h = 110
+    hdr_h = 56
+    row_h = 58
+    top_pad = 132
+    bot_pad = 48
+    H = max(360, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
 
     bg_ivory = (247, 244, 238)
     card_white = (255, 255, 255)
@@ -276,34 +274,34 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     img = _Image.new("RGB", (W, H), bg_ivory)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(50, bold=True)
-    f_sub = _load_wismilak_font(28, bold=False)
-    f_hdr = _load_wismilak_font(29, bold=True)
-    f_cell = _load_wismilak_font(29, bold=False)
-    f_cell_b = _load_wismilak_font(29, bold=True)
-    f_foot = _load_wismilak_font(24, bold=False)
+    f_title = _load_wismilak_font(34, bold=True)
+    f_sub = _load_wismilak_font(20, bold=False)
+    f_hdr = _load_wismilak_font(21, bold=True)
+    f_cell = _load_wismilak_font(21, bold=False)
+    f_cell_b = _load_wismilak_font(21, bold=True)
+    f_foot = _load_wismilak_font(17, bold=False)
 
     today_str = _dt.date.today().strftime("%d %b %Y")
     draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
-    draw.rectangle([0, banner_h - 8, W, banner_h], fill=gold_accent)
-    draw.text((56, 30), title_text, fill=card_white, font=f_title)
-    draw.text((56, 100), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total Personel: {len(norm_rows)}", fill=(238, 214, 158), font=f_sub)
+    draw.rectangle([0, banner_h - 6, W, banner_h], fill=gold_accent)
+    draw.text((32, 18), title_text, fill=card_white, font=f_title)
+    draw.text((32, 64), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total: {len(norm_rows)} Personel", fill=(238, 214, 158), font=f_sub)
 
-    bw, bh = 410, 68
-    bx0, by0 = W - 56 - bw, 56
-    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=10, fill=crimson_brand, outline=gold_accent, width=3)
-    draw.text((bx0 + 34, by0 + 18), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
+    bw, bh = 280, 46
+    bx0, by0 = W - 32 - bw, 32
+    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=8, fill=crimson_brand, outline=gold_accent, width=2)
+    draw.text((bx0 + 22, by0 + 11), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
 
-    tx0, ty0, tx1, ty1 = 56, top_pad, W - 56, H - 58
-    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=16, fill=card_white, outline=border_line, width=2)
+    tx0, ty0, tx1, ty1 = 32, top_pad, W - 32, H - 36
+    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=10, fill=card_white, outline=border_line, width=2)
 
-    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=14, fill=crimson_brand)
-    draw.rectangle([tx0, ty0 + hdr_h - 14, tx1, ty0 + hdr_h], fill=crimson_brand)
+    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=9, fill=crimson_brand)
+    draw.rectangle([tx0, ty0 + hdr_h - 9, tx1, ty0 + hdr_h], fill=crimson_brand)
     draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=3)
 
     cx = tx0
     for col_t, cw in cols:
-        draw.text((cx + 20, ty0 + 28), col_t, fill=card_white, font=f_hdr)
+        draw.text((cx + 12, ty0 + 16), col_t, fill=card_white, font=f_hdr)
         if cx > tx0:
             draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
         cx += cw
@@ -337,13 +335,13 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
                     pass
             elif c_idx == 9:
                 col = ink_muted
-            draw.text((cx + 20, y_c + 28), txt, fill=col, font=fnt)
+            draw.text((cx + 12, y_c + 17), txt, fill=col, font=fnt)
             if cx > tx0:
                 draw.line([(cx, y_c), (cx, y_c + row_h)], fill=border_line, width=1)
             cx += cw
         y_c += row_h
 
-    draw.text((56, H - 38), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
+    draw.text((32, H - 25), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
 
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
@@ -362,6 +360,9 @@ def _render_wismilak_png_download_button(rows_data=None, file_name: str = "Rekap
         key=key,
     )
 # === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+
+
+
 
 
 
