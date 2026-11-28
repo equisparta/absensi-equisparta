@@ -58,7 +58,7 @@ def _parse_item_date_safe(item: dict, fallback_year: int = 2026):
     return None
 
 def flatten_png_transparent_to_white(img_obj):
-    from PIL import Image as _Image, ImageOps as _ImageOps, ImageStat as _ImageStat
+    from PIL import Image as _Image, ImageOps as _ImageOps
     if img_obj is None:
         return None
 
@@ -71,36 +71,53 @@ def flatten_png_transparent_to_white(img_obj):
 
     if has_alpha:
         rgba = im.convert("RGBA")
-        # Jika kanal alpha seluruhnya 0 (kadang terjadi pada PNG transparan tertentu), pulihkan alpha dari intensitas/mask
-        alpha_ext = rgba.getchannel("A").getextrema()
-        if alpha_ext == (0, 0):
-            rgb_tmp = rgba.convert("RGB")
-            gray = rgb_tmp.convert("L")
-            # Tinta hitam di atas background transparan/putih
-            mask = _ImageOps.invert(gray)
-            white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-            ink_black = _Image.new("RGBA", rgba.size, (20, 20, 40, 255))
-            composited = _Image.composite(ink_black, white_bg, mask)
-            return composited.convert("RGB")
-
         white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-        composited = _Image.alpha_composite(white_bg, rgba).convert("RGB")
+        rgb = _Image.alpha_composite(white_bg, rgba).convert("RGB")
     else:
-        composited = im.convert("RGB")
+        rgb = im.convert("RGB")
 
-    # Cek jika hasil gambar terlalu gelap keseluruhan (misalnya tinta gelap di latar transparan yg sudah ter-flatten ke hitam)
-    mean_val = sum(_ImageStat.Stat(composited).mean) / 3.0
-    if mean_val < 40.0:
-        inv = _ImageOps.invert(composited)
-        return inv
+    # Deteksi jika latar belakang gambar terlanjur hitam pekat (akibat upload lama PNG transparan -> RGB)
+    w, h = rgb.size
+    if w > 4 and h > 4:
+        corners = [
+            rgb.getpixel((1, 1)),
+            rgb.getpixel((w - 2, 1)),
+            rgb.getpixel((1, h - 2)),
+            rgb.getpixel((w - 2, h - 2)),
+        ]
+        dark_corners = sum(1 for r, g, b in corners if (r + g + b) < 60)
+        if dark_corners >= 3:
+            # Latar hitam: jika tinta di dalamnya abu-abu/terang, invert agar latar jadi putih & tinta gelap
+            gray = rgb.convert("L")
+            lo, hi = gray.getextrema()
+            if hi > 45:
+                rgb = _ImageOps.invert(rgb)
+                # Tingkatkan kontras agar latar benar-benar putih bersih
+                rgb = _ImageOps.autocontrast(rgb, cutoff=1)
 
-    return composited
+    # Auto-crop ruang putih berlebih di sekeliling TTD agar TTD terlihat jelas & proporsional
+    gray_c = rgb.convert("L")
+    inv_c = _ImageOps.invert(gray_c)
+    # Ambang piksel non-putih (< 242)
+    mask = inv_c.point(lambda p: 255 if p > 14 else 0)
+    bbox = mask.getbbox()
+    if bbox:
+        pad = 6
+        x0 = max(0, bbox[0] - pad)
+        y0 = max(0, bbox[1] - pad)
+        x1 = min(w, bbox[2] + pad)
+        y1 = min(h, bbox[3] + pad)
+        if (x1 - x0) >= 8 and (y1 - y0) >= 8:
+            rgb = rgb.crop((x0, y0, x1, y1))
 
-def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int = 135, max_h: int = 42, span_cols: int = 1, span_rows: int = 1):
+    return rgb
+
+def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int = 120, max_h: int = 38, span_cols: int = 1, span_rows: int = 1):
     import os as _os
     from PIL import Image as _Image
     from openpyxl.drawing.image import Image as _XLImage
-    from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, TwoCellAnchor
+    from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
+    from openpyxl.drawing.xdr import XDRPositiveSize2D
     from openpyxl.utils import get_column_letter as _get_col_let
 
     if not img_path or not _os.path.exists(img_path):
@@ -113,7 +130,7 @@ def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int
             if w_px <= 0 or h_px <= 0:
                 return False
             scale = min(max_w / float(w_px), max_h / float(h_px))
-            target_w = max(24, int(round(w_px * scale)))
+            target_w = max(28, int(round(w_px * scale)))
             target_h = max(18, int(round(h_px * scale)))
             resized = clean_rgb.resize((target_w, target_h), _Image.Resampling.LANCZOS)
             clean_path = _os.path.splitext(img_path)[0] + "_clean_white.png"
@@ -122,16 +139,23 @@ def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int
         clean_path = img_path
         target_w, target_h = max_w, max_h
 
+    # Hitung lebar total kolom gabungan & tinggi total baris gabungan dalam pixel
     col_w_px = 0.0
     for c in range(col_idx, col_idx + max(1, span_cols)):
         c_let = _get_col_let(c)
         cw = ws.column_dimensions[c_let].width
-        col_w_px += (float(cw) * 7.5 if cw else 78.0)
+        col_w_px += (float(cw) * 7.2 if cw else 70.0)
 
     row_h_px = 0.0
     for r in range(row_idx, row_idx + max(1, span_rows)):
         rh = ws.row_dimensions[r].height
-        row_h_px += (float(rh) * 1.3333 if rh else 32.0)
+        row_h_px += (float(rh) * 1.3333 if rh else 24.0)
+
+    # Pastikan gambar tidak pernah melebihi 88% lebar area kotak TTD
+    if target_w > col_w_px * 0.88 and col_w_px > 20:
+        ratio = (col_w_px * 0.88) / float(target_w)
+        target_w = max(24, int(round(target_w * ratio)))
+        target_h = max(16, int(round(target_h * ratio)))
 
     offset_x_px = max(2.0, (col_w_px - target_w) / 2.0)
     offset_y_px = max(2.0, (row_h_px - target_h) / 2.0)
@@ -147,13 +171,8 @@ def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int
         row=max(0, row_idx - 1),
         rowOff=int(offset_y_px * emu_per_px),
     )
-    to_marker = AnchorMarker(
-        col=max(0, col_idx - 1),
-        colOff=int((offset_x_px + target_w) * emu_per_px),
-        row=max(0, row_idx - 1),
-        rowOff=int((offset_y_px + target_h) * emu_per_px),
-    )
-    xl_img.anchor = TwoCellAnchor(_from=from_marker, to=to_marker)
+    ext = XDRPositiveSize2D(cx=int(target_w * emu_per_px), cy=int(target_h * emu_per_px))
+    xl_img.anchor = OneCellAnchor(_from=from_marker, ext=ext)
     ws.add_image(xl_img)
     return True
 # === END_EQUISPARTA_TODAY_CUTOFF_AND_TTD_FIX ===
@@ -353,7 +372,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     # Tempel TTD di sheet TUNJANGAN
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_emp_{emp['doc_id']}.png")
     if emp_ttd_path:
-        if not center_ttd_in_cell(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, max_w=115, max_h=38, span_cols=3, span_rows=1):
+        if not center_ttd_in_cell(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, max_w=125, max_h=40, span_cols=3, span_rows=2):
             ws_tunj.add_image(fit_image_to_box(emp_ttd_path, 115, 38), f"A{ttd_emp_row}")
 
     spv_ttd_path = None
@@ -361,7 +380,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         ws_tunj.cell(spv_name_row, 4).value = spv.get("nama", "Supervisor")
         spv_ttd_path = decode_base64_to_temp_png(spv.get("signature_b64"), "/tmp/ttd_spv_global.png")
         if spv_ttd_path:
-            if not center_ttd_in_cell(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, max_w=115, max_h=38, span_cols=2, span_rows=1):
+            if not center_ttd_in_cell(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, max_w=125, max_h=40, span_cols=2, span_rows=2):
                 ws_tunj.add_image(fit_image_to_box(spv_ttd_path, 115, 38), f"D{ttd_spv_row}")
 
     # 5. Isi Sheet LEMBUR (SPL)
@@ -449,13 +468,13 @@ def build_sos_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     # Tempel TTD Driver (A65:B67) & SPV (D65:F67)
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_drv_{emp['doc_id']}.png")
     if emp_ttd_path:
-        ws.add_image(fit_image_to_box(emp_ttd_path, 130, 50), "A65")
+        center_ttd_in_cell(ws, emp_ttd_path, col_idx=1, row_idx=65, max_w=120, max_h=44, span_cols=2, span_rows=3)
         ws["A68"] = f"({emp.get('nama', 'Driver')})"
 
     if is_approved:
         spv_ttd_path = decode_base64_to_temp_png(spv.get("signature_b64"), "/tmp/ttd_spv_global.png")
         if spv_ttd_path:
-            ws.add_image(fit_image_to_box(spv_ttd_path, 140, 50), "D65")
+            center_ttd_in_cell(ws, spv_ttd_path, col_idx=4, row_idx=65, max_w=130, max_h=44, span_cols=3, span_rows=3)
         ws["D68"] = f"({spv.get('nama_spv', 'Supervisor')})"
 
     wb.save(output_path)

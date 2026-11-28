@@ -24,15 +24,17 @@ st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="📋", lay
 
 def img_file_to_b64(uploaded_file, max_dim=900):
     if not uploaded_file:
-        return None
+        return ""
+    import io, base64
+    from PIL import Image
     uploaded_file.seek(0)
-    raw_img = Image.open(uploaded_file)
-    if raw_img.mode in ("RGBA", "LA") or (raw_img.mode == "P" and "transparency" in raw_img.info):
-        rgba = raw_img.convert("RGBA")
-        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-        img = Image.alpha_composite(bg, rgba).convert("RGB")
+    raw = Image.open(uploaded_file)
+    if raw.mode in ("RGBA", "LA") or (raw.mode == "P" and "transparency" in raw.info):
+        rgba = raw.convert("RGBA")
+        white_bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        img = Image.alpha_composite(white_bg, rgba).convert("RGB")
     else:
-        img = raw_img.convert("RGB")
+        img = raw.convert("RGB")
     img.thumbnail((max_dim, max_dim))
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
