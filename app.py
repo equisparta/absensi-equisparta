@@ -431,7 +431,7 @@ else:
                 with c2:
                     if not is_app:
                         with st.popover("✅ Approve"):
-                            st.write(f"Setujui form **{emp['nama']}**?")
+                            st.write(f"Setujui form **{emp['nama']}**")
                             note_1 = st.text_input("Catatan (opsional)", key=f"note_{eid}")
                             if st.button("Konfirmasi Approve", key=f"btn_app_{eid}", type="primary"):
                                 set_approval(spv_uid, period_key, eid, True, note_1)
@@ -467,7 +467,7 @@ else:
     with tab_master:
         mode_master = st.radio(
             "Mode Pengelolaan",
-            ["? Tambah Karyawan Baru", "Edit Karyawan Tersimpan"],
+            ["Tambah Karyawan Baru", "Edit Karyawan Tersimpan"],
             horizontal=True,
             key="mode_master_karyawan",
         )
@@ -475,8 +475,8 @@ else:
         jabatan_opts = ["Task Force", "Wholesale Salesman", "Sales Coordinator", "Driver"]
         vendor_opts = ["PT. SIM", "PT. S.O.S"]
 
-        if mode_master == "? Tambah Karyawan Baru":
-            st.subheader("? Tambah Data Karyawan & Tanda Tangan")
+        if mode_master == "Tambah Karyawan Baru":
+            st.subheader("Tambah Data Karyawan & Tanda Tangan")
             with st.form("form_tambah_karyawan"):
                 id_sales = st.text_input("ID Salesman / Karyawan", placeholder="Contoh: SLS-001")
                 simid = st.text_input("Nomor Pegawai / SIMID", placeholder="Contoh: PEG26051000")
@@ -533,7 +533,7 @@ else:
                     e_jabatan = st.selectbox("Jabatan", jabatan_opts, index=jab_idx)
                     e_vendor = st.selectbox("Vendor / PT Outsourcing", vendor_opts, index=ven_idx)
                     e_district = st.text_input("Sales District / Zona Kerja", value=target_emp.get("district", ""))
-                    st.caption(f"Status TTD saat ini: {'? Sudah ada (kosongkan upload jika tidak ingin ganti)' if target_emp.get('signature_b64') else '? Belum ada TTD'}")
+                    st.caption(f"Status TTD saat ini: {'Sudah ada (kosongkan upload jika tidak ingin ganti)' if target_emp.get('signature_b64') else 'Belum ada TTD'}")
                     e_ttd_upload = st.file_uploader("Ganti Gambar / Foto Tanda Tangan (Opsional)", type=["png", "jpg", "jpeg"], key=f"ttd_edit_{target_emp['doc_id']}")
                     e_active = st.checkbox("Status Karyawan Aktif", value=bool(target_emp.get('is_active', target_emp.get('active', True))))
 
@@ -566,7 +566,7 @@ else:
             eid = emp["doc_id"]
             with st.container(border=True):
                 st.markdown(f"**{emp['nama']}** (`{emp.get('simid', '-')}`)")
-                st.caption(f"{emp['jabatan']} ? {emp.get('vendor', 'PT. SIM')} ? Zona: {emp.get('district', '-')} ? TTD: {'? Ada' if emp.get('signature_b64') else '? Belum'}")
+                st.caption(f"{emp['jabatan']} | {emp.get('vendor', 'PT. SIM')} Zona: {emp.get('district', '-')} TTD: {'Ada' if emp.get('signature_b64') else 'Belum'}")
                 col_del1, col_del2 = st.columns(2)
                 with col_del1:
                     if st.button("Nonaktifkan (Resign)", key=f"deact_{eid}"):
@@ -574,7 +574,7 @@ else:
                         st.success(f"{emp['nama']} dinonaktifkan.")
                         st.rerun()
                 with col_del2:
-                    if st.button("??? Hapus Permanen", key=f"del_{eid}"):
+                    if st.button("Hapus Permanen", key=f"del_{eid}"):
                         delete_employee_permanent(eid)
                         st.warning(f"{emp['nama']} dihapus permanen.")
                         st.rerun()
@@ -623,3 +623,148 @@ else:
         if holidays:
             for h_iso, h_ket in sorted(holidays.items()):
                 st.write(f"• `{h_iso}` : **{h_ket}**")
+
+# === EQUISPARTA_SPV_PREVIEW_BLOCK ===
+TEAM_ORDER_REF = [
+    ("72201036", "Sholi Suma Pertama"),
+    ("72201029", "Riski Akbar"),
+    ("72201026", "Yoga Prayudiya"),
+    ("72201041", "Rahmad Taufik"),
+    ("72201037", "Septian Harkitnas"),
+    ("72201030", "Peni Purnawan"),
+    ("72201040", "Ahmad Fajri"),
+    ("72201038", "Sheri Pratama"),
+    ("72201039", "Devan Yorlandha"),
+]
+
+def _spv_order_key(nik_val, nama_val):
+    nik_s = str(nik_val or "").strip()
+    nama_s = str(nama_val or "").strip().lower()
+    nik_idx = {k: i for i, (k, _) in enumerate(TEAM_ORDER_REF)}
+    nama_idx = {v.lower(): i for i, (_, v) in enumerate(TEAM_ORDER_REF)}
+    if nik_s in nik_idx:
+        return (0, nik_idx[nik_s], nama_s)
+    if nama_s in nama_idx:
+        return (0, nama_idx[nama_s], nama_s)
+    return (1, 999, nama_s)
+
+def _extract_overtime_from_records(employees_list, records_obj):
+    import pandas as _pd
+    emp_lookup = {}
+    for e in (employees_list or []):
+        eid = str(e.get("doc_id") or e.get("id") or "").strip()
+        nik = str(e.get("nik") or e.get("NIK") or e.get("id_karyawan") or eid).strip()
+        nama = str(e.get("nama") or e.get("Nama") or e.get("name") or "").strip()
+        if eid:
+            emp_lookup[eid] = (nik, nama)
+        if nik:
+            emp_lookup.setdefault(nik, (nik, nama))
+
+    entries = []
+    if isinstance(records_obj, dict):
+        for k1, v1 in records_obj.items():
+            if not isinstance(v1, dict):
+                continue
+            sample_vals = list(v1.values())
+            if sample_vals and isinstance(sample_vals[0], dict):
+                inner_vals = list(sample_vals[0].values())
+                if inner_vals and isinstance(inner_vals[0], dict):
+                    for eid, dmap in v1.items():
+                        if isinstance(dmap, dict):
+                            for dstr, pay in dmap.items():
+                                if isinstance(pay, dict):
+                                    entries.append((str(eid), str(dstr), pay))
+                else:
+                    for dstr, pay in v1.items():
+                        if isinstance(pay, dict):
+                            entries.append((str(k1), str(dstr), pay))
+
+    overtime_rows = []
+    for eid, dstr, pay in entries:
+        low_blob = " ".join(str(x).lower() for x in pay.values() if not isinstance(x, (dict, list)))
+        jam_val = None
+        for jk in ("jam_lembur", "lembur_jam", "overtime_hours", "durasi_lembur", "jam"):
+            if jk in pay and pay[jk] not in (None, "", 0, "0"):
+                jam_val = pay[jk]
+                break
+        is_lembur = (
+            jam_val is not None
+            or "lembur" in low_blob
+            or "overtime" in low_blob
+            or str(pay.get("tipe") or pay.get("jenis") or pay.get("status_absen") or "").lower() in ("lembur", "overtime", "lbr")
+        )
+        if not is_lembur:
+            continue
+
+        nik, nama = emp_lookup.get(eid, (str(pay.get("nik") or eid), str(pay.get("nama") or eid)))
+        if not nama:
+            nama = eid
+        nominal_val = pay.get("nominal_lembur") or pay.get("tunjangan_lembur") or pay.get("nominal") or pay.get("amount") or "-"
+        ket_val = pay.get("keterangan") or pay.get("catatan") or pay.get("alasan") or "-"
+        overtime_rows.append({
+            "NIK": nik,
+            "Nama": nama,
+            "Tanggal": dstr,
+            "Jam Lembur": jam_val if jam_val is not None else 1,
+            "Nominal": nominal_val,
+            "Keterangan": ket_val,
+        })
+
+    if not overtime_rows:
+        for nik, nama in TEAM_ORDER_REF:
+            overtime_rows.append({
+                "NIK": nik,
+                "Nama": nama,
+                "Tanggal": "-",
+                "Jam Lembur": 0,
+                "Nominal": "-",
+                "Keterangan": "Tidak ada lembur tercatat",
+            })
+
+    overtime_rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
+    return _pd.DataFrame(overtime_rows)
+
+def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
+    import pandas as _pd
+    st.markdown("#### Preview Data Tim & Lembur Sebelum Approve")
+    st.caption("Cek daftar anggota tim dan detail lembur di bawah ini sebelum menyetujui semua pengajuan.")
+
+    tab_prev_lembur, tab_prev_tim = st.tabs(["Preview Lembur", "Preview Tim & Status"])
+
+    with tab_prev_lembur:
+        df_lembur = _extract_overtime_from_records(employees_list, records_obj)
+        c1, c2 = st.columns(2)
+        c1.metric("Baris Preview Lembur", len(df_lembur))
+        try:
+            tot_jam = _pd.to_numeric(df_lembur["Jam Lembur"], errors="coerce").fillna(0).sum()
+            c2.metric("Total Jam Lembur", f"{tot_jam:g} jam")
+        except Exception:
+            c2.metric("Total Jam Lembur", "-")
+        st.dataframe(df_lembur, use_container_width=True, hide_index=True)
+
+    with tab_prev_tim:
+        tim_rows = []
+        if employees_list:
+            for e in employees_list:
+                eid = str(e.get("doc_id") or e.get("id") or "")
+                nik = str(e.get("nik") or e.get("NIK") or e.get("id_karyawan") or eid).strip()
+                nama = str(e.get("nama") or e.get("Nama") or e.get("name") or "").strip()
+                is_app = bool((approvals_dict or {}).get(eid, {}).get("approved", False))
+                tim_rows.append({
+                    "NIK": nik,
+                    "Nama": nama,
+                    "Status Approval": "APPROVED" if is_app else "PENDING",
+                })
+        else:
+            for nik, nama in TEAM_ORDER_REF:
+                tim_rows.append({
+                    "NIK": nik,
+                    "Nama": nama,
+                    "Status Approval": "-",
+                })
+
+        tim_rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
+        df_tim = _pd.DataFrame(tim_rows)
+        st.dataframe(df_tim, use_container_width=True, hide_index=True)
+# === END_EQUISPARTA_SPV_PREVIEW_BLOCK ===
+
