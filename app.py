@@ -162,10 +162,10 @@ cutoff_dates = generate_cutoff_dates(sel_year, sel_month)
 st.info(f"📅 **Periode Cut-Off:** {cutoff_dates[0].strftime('%d %b %Y')} s/d {cutoff_dates[-1].strftime('%d %b %Y')} ({len(cutoff_dates)} hari)")
 
 if st.session_state.pending_sync_queue:
-    st.warning(f"?? **Antrean Sinkronisasi Sinyal Buruk:** {len(st.session_state.pending_sync_queue)} data menunggu terkirim ke database.")
+    st.warning(f"**Antrean Sinkronisasi Sinyal Buruk:** {len(st.session_state.pending_sync_queue)} data menunggu terkirim ke database.")
     c_sy1, c_sy2 = st.columns(2)
     with c_sy1:
-        if st.button("?? Sinkronkan Sekarang", type="primary", use_container_width=True):
+        if st.button("Sinkronkan Sekarang", type="primary", use_container_width=True):
             done_n, rem_n = flush_sync_queue()
             if done_n:
                 st.success(f"{done_n} data berhasil tersinkronisasi.")
@@ -179,7 +179,7 @@ if st.session_state.pending_sync_queue:
             "queue": st.session_state.pending_sync_queue,
         }, ensure_ascii=False)
         st.download_button(
-            "?? Unduh Paket Antrean (.json)",
+            "Unduh Paket Antrean (.json)",
             data=pkg_json.encode("utf-8"),
             file_name=f"sync_antrean_{spv_uid}_{period_key}.json",
             mime="application/json",
@@ -187,9 +187,9 @@ if st.session_state.pending_sync_queue:
         )
 
 if role == "Supervisor":
-    with st.expander("?? Impor Paket Antrean Sinyal Buruk (dari SC)", expanded=False):
+    with st.expander("Impor Paket Antrean Sinyal Buruk (dari SC)", expanded=False):
         up_pkg = st.file_uploader("Upload file sync_antrean_*.json", type=["json"], key="up_sync_pkg")
-        if up_pkg is not None and st.button("?? Terapkan Paket ke Database", use_container_width=True):
+        if up_pkg is not None and st.button("Terapkan Paket ke Database", use_container_width=True):
             try:
                 parsed = json.loads(up_pkg.getvalue().decode("utf-8"))
                 ops = parsed.get("queue", [])
@@ -467,7 +467,7 @@ else:
     with tab_master:
         mode_master = st.radio(
             "Mode Pengelolaan",
-            ["? Tambah Karyawan Baru", "?? Edit Karyawan Tersimpan"],
+            ["? Tambah Karyawan Baru", "Edit Karyawan Tersimpan"],
             horizontal=True,
             key="mode_master_karyawan",
         )
@@ -486,7 +486,7 @@ else:
                 district_emp = st.text_input("Sales District / Zona Kerja", placeholder="Contoh: TF Plaju / SP. Jambi")
                 ttd_upload = st.file_uploader("Upload Gambar / Foto Tanda Tangan (PNG/JPG)", type=["png", "jpg", "jpeg"], key="ttd_emp_up")
 
-                if st.form_submit_button("?? Simpan Profil Karyawan", type="primary", use_container_width=True):
+                if st.form_submit_button("Simpan Profil Karyawan", type="primary", use_container_width=True):
                     if not nama_emp.strip():
                         st.error("Nama lengkap wajib diisi.")
                     else:
@@ -509,7 +509,7 @@ else:
                         st.success(f"Data {nama_emp.strip()} tersimpan.")
                         st.rerun()
         else:
-            st.subheader("?? Edit Data Karyawan Tersimpan")
+            st.subheader("Edit Data Karyawan Tersimpan")
             all_emps_edit = get_employees(spv_uid, include_inactive=True)
             if not all_emps_edit:
                 st.info("Belum ada data karyawan yang bisa diedit.")
@@ -537,7 +537,7 @@ else:
                     e_ttd_upload = st.file_uploader("Ganti Gambar / Foto Tanda Tangan (Opsional)", type=["png", "jpg", "jpeg"], key=f"ttd_edit_{target_emp['doc_id']}")
                     e_active = st.checkbox("Status Karyawan Aktif", value=bool(target_emp.get('is_active', target_emp.get('active', True))))
 
-                    if st.form_submit_button("?? Update Data Karyawan", type="primary", use_container_width=True):
+                    if st.form_submit_button("Update Data Karyawan", type="primary", use_container_width=True):
                         if not e_nama.strip():
                             st.error("Nama lengkap wajib diisi.")
                         else:
@@ -561,7 +561,7 @@ else:
                             st.rerun()
 
         st.divider()
-        st.subheader("?? Daftar Tim Aktif")
+        st.subheader("Daftar Tim Aktif")
         for emp in employees:
             eid = emp["doc_id"]
             with st.container(border=True):
@@ -569,7 +569,7 @@ else:
                 st.caption(f"{emp['jabatan']} ? {emp.get('vendor', 'PT. SIM')} ? Zona: {emp.get('district', '-')} ? TTD: {'? Ada' if emp.get('signature_b64') else '? Belum'}")
                 col_del1, col_del2 = st.columns(2)
                 with col_del1:
-                    if st.button("?? Nonaktifkan (Resign)", key=f"deact_{eid}"):
+                    if st.button("Nonaktifkan (Resign)", key=f"deact_{eid}"):
                         deactivate_employee(eid)
                         st.success(f"{emp['nama']} dinonaktifkan.")
                         st.rerun()
@@ -580,13 +580,13 @@ else:
                         st.rerun()
 
     with tab_spv:
-        st.subheader("?? Pengaturan Profil & Tanda Tangan Supervisor")
+        st.subheader("Pengaturan Profil & Tanda Tangan Supervisor")
         spv_nama = st.text_input("Nama Lengkap Supervisor", value=spv_profile.get("nama", ""))
         spv_jabatan = st.text_input("Jabatan", value=spv_profile.get("jabatan", "Area Sales Supervisor"))
         spv_branch = st.text_input("Branch / Cabang (Tercetak di Form)", value=spv_profile.get("branch", "GAWIH JAYA PALEMBANG"))
         ttd_spv_up = st.file_uploader("Upload Gambar / Foto TTD Supervisor (PNG/JPG)", type=["png", "jpg", "jpeg"], key="ttd_spv_up")
 
-        if st.button("?? Simpan Profil Supervisor", type="primary", use_container_width=True):
+        if st.button("Simpan Profil Supervisor", type="primary", use_container_width=True):
             sig_spv = img_file_to_b64(ttd_spv_up, max_dim=400)
             new_spv = {
                 "nama": spv_nama.strip(),
