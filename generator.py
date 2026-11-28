@@ -11,10 +11,88 @@ from openpyxl.styles import PatternFill
 from openpyxl.drawing.image import Image as XLImage
 from PIL import Image as PILImage
 from rules_engine import (
+
+
+
     BULAN_INDO,
     calculate_sim_allowance,
     calculate_driver_sos_allowance,
 )
+
+# === EQUISPARTA_TODAY_CUTOFF_AND_TTD_FIX ===
+def flatten_png_transparent_to_white(img_obj):
+    from PIL import Image as _Image
+    if img_obj is None:
+        return None
+    if img_obj.mode in ("RGBA", "LA") or ("transparency" in getattr(img_obj, "info", {})):
+        rgba = img_obj.convert("RGBA")
+        white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        composited = _Image.alpha_composite(white_bg, rgba)
+        return composited.convert("RGB")
+    return img_obj.convert("RGB")
+
+def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int = 115, max_h: int = 38, span_cols: int = 1, span_rows: int = 1):
+    import os as _os
+    from PIL import Image as _Image
+    from openpyxl.drawing.image import Image as _XLImage
+    from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, TwoCellAnchor
+    from openpyxl.utils import get_column_letter as _get_col_let
+
+    if not img_path or not _os.path.exists(img_path):
+        return False
+
+    try:
+        with _Image.open(img_path) as raw_im:
+            clean_rgb = flatten_png_transparent_to_white(raw_im)
+            w_px, h_px = clean_rgb.size
+            if w_px <= 0 or h_px <= 0:
+                return False
+            scale = min(max_w / float(w_px), max_h / float(h_px), 1.0)
+            target_w = max(1, int(round(w_px * scale)))
+            target_h = max(1, int(round(h_px * scale)))
+            resized = clean_rgb.resize((target_w, target_h), _Image.Resampling.LANCZOS)
+            clean_path = _os.path.splitext(img_path)[0] + "_clean_white.png"
+            resized.save(clean_path, format="PNG")
+    except Exception:
+        clean_path = img_path
+        target_w, target_h = max_w, max_h
+
+    col_w_px = 0.0
+    for c in range(col_idx, col_idx + max(1, span_cols)):
+        c_let = _get_col_let(c)
+        cw = ws.column_dimensions[c_let].width
+        col_w_px += (float(cw) * 7.5 if cw else 72.0)
+
+    row_h_px = 0.0
+    for r in range(row_idx, row_idx + max(1, span_rows)):
+        rh = ws.row_dimensions[r].height
+        row_h_px += (float(rh) * 1.3333 if rh else 24.0)
+
+    offset_x_px = max(2.0, (col_w_px - target_w) / 2.0)
+    offset_y_px = max(2.0, (row_h_px - target_h) / 2.0)
+    emu_per_px = 9525
+
+    xl_img = _XLImage(clean_path)
+    xl_img.width = target_w
+    xl_img.height = target_h
+
+    from_marker = AnchorMarker(
+        col=max(0, col_idx - 1),
+        colOff=int(offset_x_px * emu_per_px),
+        row=max(0, row_idx - 1),
+        rowOff=int(offset_y_px * emu_per_px),
+    )
+    to_marker = AnchorMarker(
+        col=max(0, col_idx - 1),
+        colOff=int((offset_x_px + target_w) * emu_per_px),
+        row=max(0, row_idx - 1),
+        rowOff=int((offset_y_px + target_h) * emu_per_px),
+    )
+    xl_img.anchor = TwoCellAnchor(_from=from_marker, to=to_marker)
+    ws.add_image(xl_img)
+    return True
+# === END_EQUISPARTA_TODAY_CUTOFF_AND_TTD_FIX ===
+
 
 HOLIDAY_FILL = PatternFill(start_color="F4CCCC", end_color="F4CCCC", fill_type="solid")
 
@@ -30,6 +108,7 @@ def decode_base64_to_temp_png(b64_str, out_path):
         b64_str = b64_str.split(",", 1)[1]
     img_bytes = base64.b64decode(b64_str)
     img = PILImage.open(BytesIO(img_bytes)).convert("RGBA")
+    img = flatten_png_transparent_to_white(img)
     img.save(out_path, format="PNG")
     return out_path
 
@@ -170,6 +249,8 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     # Mapping rules_engine -> kolom template_sim.xlsx:
     # A=Tanggal, B=Bulan, C=Sewa Motor(col_d), D=Makan Lembur(col_e), E=Luar Kota(col_f), F=Honor Harian(col_g), G=Tunj Makan(col_h)
     sick_images = []
+    import datetime as _dt
+    _today_limit = _dt.date.today()
     for idx, item in enumerate(rows_tunjangan):
         row = 11 + idx
         if row > 11:
@@ -181,11 +262,22 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
             for c in range(1, 8):
                 ws_tunj.cell(row, c).fill = HOLIDAY_FILL
 
-        ws_tunj.cell(row, 3).value = item["col_d"]
-        ws_tunj.cell(row, 4).value = item["col_e"]
-        ws_tunj.cell(row, 5).value = item["col_f"]
-        ws_tunj.cell(row, 6).value = item["col_g"]
-        ws_tunj.cell(row, 7).value = item["col_h"]
+        _item_date = item.get("date") or item.get("tgl")
+        _is_future = False
+        if isinstance(_item_date, _dt.datetime):
+            _is_future = _item_date.date() > _today_limit
+        elif isinstance(_item_date, _dt.date):
+            _is_future = _item_date > _today_limit
+
+        if _is_future:
+            for c in range(3, 8):
+                ws_tunj.cell(row, c).value = None
+        else:
+            ws_tunj.cell(row, 3).value = item["col_d"]
+            ws_tunj.cell(row, 4).value = item["col_e"]
+            ws_tunj.cell(row, 5).value = item["col_f"]
+            ws_tunj.cell(row, 6).value = item["col_g"]
+            ws_tunj.cell(row, 7).value = item["col_h"]
 
         if item.get("sick_letter_b64"):
             d_label = f"{item['tanggal']} {item['bulan']}"
@@ -194,14 +286,16 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     # Tempel TTD di sheet TUNJANGAN
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_emp_{emp['doc_id']}.png")
     if emp_ttd_path:
-        ws_tunj.add_image(fit_image_to_box(emp_ttd_path, 140, 48), f"A{ttd_emp_row}")
+        if not center_ttd_in_cell(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, max_w=115, max_h=38, span_cols=3, span_rows=1):
+            ws_tunj.add_image(fit_image_to_box(emp_ttd_path, 115, 38), f"A{ttd_emp_row}")
 
     spv_ttd_path = None
     if is_approved:
         ws_tunj.cell(spv_name_row, 4).value = spv.get("nama", "Supervisor")
         spv_ttd_path = decode_base64_to_temp_png(spv.get("signature_b64"), "/tmp/ttd_spv_global.png")
         if spv_ttd_path:
-            ws_tunj.add_image(fit_image_to_box(spv_ttd_path, 140, 48), f"D{ttd_spv_row}")
+            if not center_ttd_in_cell(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, max_w=115, max_h=38, span_cols=2, span_rows=1):
+                ws_tunj.add_image(fit_image_to_box(spv_ttd_path, 115, 38), f"D{ttd_spv_row}")
 
     # 5. Isi Sheet LEMBUR (SPL)
     end_d = cutoff_dates[-1]
@@ -231,9 +325,11 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     ws_lembur.row_dimensions[33].height = 42
     ws_lembur.row_dimensions[34].height = 20
     if emp_ttd_path:
-        add_centered_image(ws_lembur, emp_ttd_path, 125, 42, col_idx=1, row_idx=33, span_cols=2, span_rows=1)
+        if not center_ttd_in_cell(ws_lembur, emp_ttd_path, col_idx=1, row_idx=33, max_w=110, max_h=34, span_cols=2, span_rows=1):
+            add_centered_image(ws_lembur, emp_ttd_path, 110, 34, col_idx=1, row_idx=33, span_cols=2, span_rows=1)
     if is_approved and spv_ttd_path:
-        add_centered_image(ws_lembur, spv_ttd_path, 125, 42, col_idx=5, row_idx=33, span_cols=2, span_rows=1)
+        if not center_ttd_in_cell(ws_lembur, spv_ttd_path, col_idx=5, row_idx=33, max_w=110, max_h=34, span_cols=2, span_rows=1):
+            add_centered_image(ws_lembur, spv_ttd_path, 110, 34, col_idx=5, row_idx=33, span_cols=2, span_rows=1)
 
     # 6. Isi Sheet Lampiran Surat Izin Sakit
     if sick_images:
