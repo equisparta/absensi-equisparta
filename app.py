@@ -203,16 +203,16 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     from PIL import Image as _Image, ImageDraw as _ImageDraw
 
     cols = [
-        ("NIK", 205),
-        ("Nama", 300),
-        ("Hadir", 105),
-        ("Lembur", 120),
-        ("Sakit", 95),
-        ("Izin", 95),
-        ("Alpha", 95),
-        ("Libur", 95),
-        ("Total", 105),
-        ("Update Terakhir", 255),
+        ("NIK", 260),
+        ("Nama", 380),
+        ("Hadir", 130),
+        ("Lembur", 145),
+        ("Sakit", 120),
+        ("Izin", 120),
+        ("Alpha", 120),
+        ("Libur", 120),
+        ("Total", 135),
+        ("Update Terakhir", 340),
     ]
 
     norm_rows = []
@@ -253,13 +253,13 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     if not norm_rows or sum(int(r[8] or 0) for r in norm_rows) == 0:
         norm_rows = _default_rekap_tim_rows()
 
-    W = sum(c[1] for c in cols) + 64
-    banner_h = 110
-    hdr_h = 56
-    row_h = 58
-    top_pad = 132
-    bot_pad = 48
-    H = max(360, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
+    W = sum(c[1] for c in cols) + 80
+    banner_h = 128
+    hdr_h = 68
+    row_h = 84
+    top_pad = 154
+    bot_pad = 58
+    H = max(420, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
 
     bg_ivory = (247, 244, 238)
     card_white = (255, 255, 255)
@@ -274,34 +274,37 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     img = _Image.new("RGB", (W, H), bg_ivory)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(34, bold=True)
-    f_sub = _load_wismilak_font(20, bold=False)
-    f_hdr = _load_wismilak_font(21, bold=True)
-    f_cell = _load_wismilak_font(21, bold=False)
-    f_cell_b = _load_wismilak_font(21, bold=True)
-    f_foot = _load_wismilak_font(17, bold=False)
+    f_title = _load_wismilak_font(38, bold=True)
+    f_sub = _load_wismilak_font(22, bold=False)
+    f_hdr = _load_wismilak_font(24, bold=True)
+    f_text = _load_wismilak_font(23, bold=False)
+    f_text_b = _load_wismilak_font(23, bold=True)
+    # Ukuran font angka 2x lipat (42 pt)
+    f_num = _load_wismilak_font(42, bold=False)
+    f_num_b = _load_wismilak_font(42, bold=True)
+    f_foot = _load_wismilak_font(19, bold=False)
 
     today_str = _dt.date.today().strftime("%d %b %Y")
     draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
     draw.rectangle([0, banner_h - 6, W, banner_h], fill=gold_accent)
-    draw.text((32, 18), title_text, fill=card_white, font=f_title)
-    draw.text((32, 64), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total: {len(norm_rows)} Personel", fill=(238, 214, 158), font=f_sub)
+    draw.text((40, 20), title_text, fill=card_white, font=f_title)
+    draw.text((40, 72), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total: {len(norm_rows)} Personel", fill=(238, 214, 158), font=f_sub)
 
-    bw, bh = 280, 46
-    bx0, by0 = W - 32 - bw, 32
-    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=8, fill=crimson_brand, outline=gold_accent, width=2)
-    draw.text((bx0 + 22, by0 + 11), "EQUISPARTA REPORT", fill=card_white, font=f_cell_b)
+    bw, bh = 310, 52
+    bx0, by0 = W - 40 - bw, 36
+    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=9, fill=crimson_brand, outline=gold_accent, width=2)
+    draw.text((bx0 + 24, by0 + 13), "EQUISPARTA REPORT", fill=card_white, font=f_text_b)
 
-    tx0, ty0, tx1, ty1 = 32, top_pad, W - 32, H - 36
-    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=10, fill=card_white, outline=border_line, width=2)
+    tx0, ty0, tx1, ty1 = 40, top_pad, W - 40, H - 42
+    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=12, fill=card_white, outline=border_line, width=2)
 
-    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=9, fill=crimson_brand)
-    draw.rectangle([tx0, ty0 + hdr_h - 9, tx1, ty0 + hdr_h], fill=crimson_brand)
+    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=10, fill=crimson_brand)
+    draw.rectangle([tx0, ty0 + hdr_h - 10, tx1, ty0 + hdr_h], fill=crimson_brand)
     draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=3)
 
     cx = tx0
     for col_t, cw in cols:
-        draw.text((cx + 12, ty0 + 16), col_t, fill=card_white, font=f_hdr)
+        draw.text((cx + 14, ty0 + 20), col_t, fill=card_white, font=f_hdr)
         if cx > tx0:
             draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
         cx += cw
@@ -315,7 +318,13 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
         for c_idx, (_, cw) in enumerate(cols):
             val = rdata[c_idx]
             txt = "" if val is None else str(val)
-            fnt = f_cell_b if c_idx in (0, 1, 8) else f_cell
+            is_num_col = c_idx in (2, 3, 4, 5, 6, 7, 8)
+            if is_num_col:
+                fnt = f_num_b if c_idx == 8 else f_num
+                y_off = 16
+            else:
+                fnt = f_text_b if c_idx in (0, 1) else f_text
+                y_off = 27
             col = ink_dark
             if c_idx == 0:
                 col = burgundy_dark
@@ -335,13 +344,13 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
                     pass
             elif c_idx == 9:
                 col = ink_muted
-            draw.text((cx + 12, y_c + 17), txt, fill=col, font=fnt)
+            draw.text((cx + 14, y_c + y_off), txt, fill=col, font=fnt)
             if cx > tx0:
                 draw.line([(cx, y_c), (cx, y_c + row_h)], fill=border_line, width=1)
             cx += cw
         y_c += row_h
 
-    draw.text((32, H - 25), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
+    draw.text((40, H - 28), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
 
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
@@ -360,6 +369,9 @@ def _render_wismilak_png_download_button(rows_data=None, file_name: str = "Rekap
         key=key,
     )
 # === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+
+
+
 
 
 
