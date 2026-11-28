@@ -81,14 +81,18 @@ def _apply_today_cutoff_to_driver_sheet(ws, fallback_year: int = 2026, spv_name:
             if isinstance(v, str) and "(Supervisor)" in v and spv_name:
                 ws.cell(r, c).value = v.replace("(Supervisor)", f"({spv_name})")
 
-        lbl = str(ws.cell(r, 1).value or "").strip().upper()
-        if lbl in ("TGL", "TANGGAL"):
-            for c in range(2, ws.max_column + 1):
+        # Label TGL berada di kolom A atau B (misal B11, B21, B31, B41, B51)
+        lbl_a = str(ws.cell(r, 1).value or "").strip().upper()
+        lbl_b = str(ws.cell(r, 2).value or "").strip().upper()
+        if "TGL" in (lbl_a, lbl_b) or "TANGGAL" in (lbl_a, lbl_b):
+            for c in range(2, min(ws.max_column + 1, 11)):
                 dt_val = _parse_driver_cell_date(ws.cell(r, c).value, fallback_year=fallback_year)
                 if dt_val and dt_val > today_d:
-                    for rr in range(r + 1, min(ws.max_row + 1, r + 8)):
-                        row_kind = str(ws.cell(rr, 1).value or "").strip().upper()
-                        if row_kind in ("PAGI", "SIANG", "MALAM", "T. MALAM", "SEWA MOTOR", "UANG MAKAN"):
+                    # Kosongkan isi PAGI..SEWA MOTOR pada blok mingguan di bawah baris TGL ini
+                    for rr in range(r + 1, min(ws.max_row + 1, r + 9)):
+                        kind_a = str(ws.cell(rr, 1).value or "").strip().upper()
+                        kind_b = str(ws.cell(rr, 2).value or "").strip().upper()
+                        if any(k in (kind_a, kind_b) for k in ("PAGI", "SIANG", "MALAM", "T. MALAM", "SEWA MOTOR", "UANG MAKAN")):
                             ws.cell(rr, c).value = None
 
 def _clamp_kegiatan_10w_70c(val: str) -> str:
@@ -563,6 +567,10 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         ws_sakit["A1"] = "LAMPIRAN SURAT SAKIT (Tidak ada pengajuan sakit periode ini)"
 
     _normalize_tunjangan_header_row10(ws_tunj)
+    _yr_cap = cutoff_dates[-1].year if ('cutoff_dates' in locals() and cutoff_dates) else 2026
+    _spv_nm = spv.get('nama', '') if ('spv' in locals() and isinstance(spv, dict)) else ''
+    for _ws_all in wb.worksheets:
+        _apply_today_cutoff_to_driver_sheet(_ws_all, fallback_year=_yr_cap, spv_name=_spv_nm)
     wb.save(output_path)
 
 
@@ -613,6 +621,10 @@ def build_sos_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     _spv_nm = spv.get('nama', '') if ('spv' in locals() and isinstance(spv, dict)) else ''
     for _ws_d in wb.worksheets:
         _apply_today_cutoff_to_driver_sheet(_ws_d, fallback_year=_yr_cap, spv_name=_spv_nm)
+    _yr_cap = cutoff_dates[-1].year if ('cutoff_dates' in locals() and cutoff_dates) else 2026
+    _spv_nm = spv.get('nama', '') if ('spv' in locals() and isinstance(spv, dict)) else ''
+    for _ws_all in wb.worksheets:
+        _apply_today_cutoff_to_driver_sheet(_ws_all, fallback_year=_yr_cap, spv_name=_spv_nm)
     wb.save(output_path)
 
 
