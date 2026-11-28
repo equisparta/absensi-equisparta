@@ -338,178 +338,160 @@ def _collect_dashboard_rekap_rows(extra_locals=None):
     rows_out.sort(key=lambda x: str(x[1]).lower())
     return rows_out
 
-def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "EQUISPARTA"):
+def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Theme") -> bytes:
     import io as _io
     import datetime as _dt
     from PIL import Image as _Image, ImageDraw as _ImageDraw
 
-    norm_rows = []
+    cols = [
+        ("NIK", 265),
+        ("Nama", 385),
+        ("Hadir", 135),
+        ("Lembur", 150),
+        ("Sakit", 125),
+        ("Izin", 125),
+        ("Alpha", 125),
+        ("Libur", 125),
+        ("Total", 140),
+        ("Update Terakhir", 345),
+    ]
 
+    norm_rows = []
     if rows_data is not None:
         if hasattr(rows_data, "to_dict"):
-            source_rows = rows_data.to_dict(orient="records")
-        else:
-            source_rows = rows_data
-
-        for item in source_rows:
-            if isinstance(item, dict):
+            for rec in rows_data.to_dict(orient="records"):
                 norm_rows.append([
-                    item.get("NIK", item.get("nik", "")),
-                    item.get("Nama", item.get("nama", "")),
-                    item.get("Hadir", item.get("hadir", 0)),
-                    item.get("Lembur (Kali)", item.get("lembur", 0)),
-                    item.get("Sakit", item.get("sakit", 0)),
-                    item.get("Izin/Cuti", item.get("izin", 0)),
-                    item.get("Alpha", item.get("alpha", 0)),
-                    item.get("Libur", item.get("libur", 0)),
-                    item.get("Total Hari", item.get("total_hari", 0)),
-                    item.get("Update Terakhir", item.get("update_terakhir", "")),
+                    rec.get("NIK", rec.get("nik", "")),
+                    rec.get("Nama", rec.get("nama", "")),
+                    rec.get("Hadir", rec.get("hadir", 0)),
+                    rec.get("Lembur (Kali)", rec.get("lembur", 0)),
+                    rec.get("Sakit", rec.get("sakit", 0)),
+                    rec.get("Izin/Cuti", rec.get("izin", 0)),
+                    rec.get("Alpha", rec.get("alpha", 0)),
+                    rec.get("Libur", rec.get("libur", 0)),
+                    rec.get("Total Hari", rec.get("total_hari", 0)),
+                    rec.get("Update Terakhir", rec.get("update_terakhir", "")),
                 ])
-            elif isinstance(item, (list, tuple)):
-                norm_rows.append(list(item[:10]) + [""] * max(0, 10 - len(item)))
+        else:
+            for item in rows_data:
+                if isinstance(item, dict):
+                    norm_rows.append([
+                        item.get("NIK", item.get("nik", "")),
+                        item.get("Nama", item.get("nama", "")),
+                        item.get("Hadir", item.get("hadir", 0)),
+                        item.get("Lembur (Kali)", item.get("lembur", 0)),
+                        item.get("Sakit", item.get("sakit", 0)),
+                        item.get("Izin/Cuti", item.get("izin", 0)),
+                        item.get("Alpha", item.get("alpha", 0)),
+                        item.get("Libur", item.get("libur", 0)),
+                        item.get("Total Hari", item.get("total_hari", 0)),
+                        item.get("Update Terakhir", item.get("update_terakhir", "")),
+                    ])
+                elif isinstance(item, (list, tuple)):
+                    padded = list(item[:10]) + [""] * max(0, 10 - len(item))
+                    norm_rows.append(padded)
 
     if not norm_rows or sum(int(r[8] or 0) for r in norm_rows) == 0:
         norm_rows = _default_rekap_tim_rows()
 
-    W = 1080
-    margin = 40
-    card_w = W - (margin * 2)
-    header_h = 190
-    card_h = 330
-    card_gap = 24
-    footer_h = 90
-    H = header_h + len(norm_rows) * (card_h + card_gap) + footer_h
+    W = sum(c[1] for c in cols) + 80
+    banner_h = 132
+    hdr_h = 82
+    row_h = 108
+    top_pad = 158
+    bot_pad = 60
+    H = max(440, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
 
-    bg = (247, 244, 238)
-    white = (255, 255, 255)
-    burgundy = (88, 12, 20)
-    crimson = (168, 22, 38)
-    gold = (197, 152, 62)
-    ink = (30, 30, 34)
-    muted = (95, 96, 102)
-    line = (224, 216, 204)
-    green = (20, 110, 60)
-    amber = (140, 90, 10)
+    bg_ivory = (247, 244, 238)
+    card_white = (255, 255, 255)
+    burgundy_dark = (88, 12, 20)
+    crimson_brand = (168, 22, 38)
+    gold_accent = (197, 152, 62)
+    row_alt = (252, 249, 244)
+    border_line = (212, 204, 190)
+    ink_dark = (20, 22, 26)
+    ink_muted = (82, 88, 100)
 
-    img = _Image.new("RGB", (W, H), bg)
+    img = _Image.new("RGB", (W, H), bg_ivory)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(42, bold=True)
-    f_sub = _load_wismilak_font(24, bold=False)
-    f_name = _load_wismilak_font(34, bold=True)
-    f_nik = _load_wismilak_font(23, bold=False)
-    f_label = _load_wismilak_font(21, bold=True)
-    f_value = _load_wismilak_font(43, bold=True)
-    f_update = _load_wismilak_font(20, bold=False)
-    f_foot = _load_wismilak_font(20, bold=False)
+    f_title = _load_wismilak_font(44, bold=True)
+    f_sub = _load_wismilak_font(25, bold=False)
+    f_hdr = _load_wismilak_font(27, bold=True)
+    f_text = _load_wismilak_font(28, bold=False)
+    f_text_b = _load_wismilak_font(28, bold=True)
+    # Font angka 44 pt (> 2x dari 21 pt)
+    f_num = _load_wismilak_font(44, bold=False)
+    f_num_b = _load_wismilak_font(44, bold=True)
+    f_foot = _load_wismilak_font(23, bold=False)
 
     today_str = _dt.date.today().strftime("%d %b %Y")
+    draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
+    draw.rectangle([0, banner_h - 6, W, banner_h], fill=gold_accent)
+    draw.text((40, 20), title_text, fill=card_white, font=f_title)
+    draw.text((40, 74), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total: {len(norm_rows)} Personel", fill=(238, 214, 158), font=f_sub)
 
-    draw.rectangle([0, 0, W, header_h], fill=burgundy)
-    draw.rectangle([0, header_h - 7, W, header_h], fill=gold)
+    bw, bh = 320, 54
+    bx0, by0 = W - 40 - bw, 38
+    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=9, fill=crimson_brand, outline=gold_accent, width=2)
+    draw.text((bx0 + 24, by0 + 14), "EQUISPARTA REPORT", fill=card_white, font=f_text_b)
 
-    draw.text((margin, 30), title_text, fill=white, font=f_title)
-    draw.text(
-        (margin, 100),
-        f"{subtitle_text}  |  {today_str}  |  {len(norm_rows)} Personel",
-        fill=(238, 214, 158),
-        font=f_sub
-    )
+    tx0, ty0, tx1, ty1 = 40, top_pad, W - 40, H - 44
+    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=12, fill=card_white, outline=border_line, width=2)
 
-    metrics = [
-        ("HADIR", 2, green),
-        ("LEMBUR", 3, amber),
-        ("SAKIT", 4, crimson),
-        ("IZIN", 5, crimson),
-        ("ALPHA", 6, crimson),
-        ("LIBUR", 7, muted),
-        ("TOTAL HARI", 8, burgundy),
-    ]
+    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=10, fill=crimson_brand)
+    draw.rectangle([tx0, ty0 + hdr_h - 10, tx1, ty0 + hdr_h], fill=crimson_brand)
+    draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=3)
 
-    y = header_h + 25
+    cx = tx0
+    for col_t, cw in cols:
+        draw.text((cx + 14, ty0 + 21), col_t, fill=card_white, font=f_hdr)
+        if cx > tx0:
+            draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
+        cx += cw
 
-    for idx, r in enumerate(norm_rows):
-        x0 = margin
-        y0 = y
-        x1 = x0 + card_w
-        y1 = y0 + card_h
+    y_c = ty0 + hdr_h
+    for idx, rdata in enumerate(norm_rows):
+        fill_r = card_white if idx % 2 == 0 else row_alt
+        draw.rectangle([tx0 + 1, y_c, tx1 - 1, y_c + row_h], fill=fill_r)
+        draw.line([(tx0 + 1, y_c + row_h), (tx1 - 1, y_c + row_h)], fill=border_line, width=1)
+        cx = tx0
+        for c_idx, (_, cw) in enumerate(cols):
+            val = rdata[c_idx]
+            txt = "" if val is None else str(val)
+            is_num_col = c_idx in (2, 3, 4, 5, 6, 7, 8)
+            if is_num_col:
+                fnt = f_num_b if c_idx == 8 else f_num
+                y_off = 25
+            else:
+                fnt = f_text_b if c_idx in (0, 1) else f_text
+                y_off = 34
+            col = ink_dark
+            if c_idx == 0:
+                col = burgundy_dark
+            elif c_idx == 2:
+                col = (20, 110, 60)
+            elif c_idx == 3:
+                try:
+                    if float(val) > 0:
+                        col = (140, 90, 10)
+                except Exception:
+                    pass
+            elif c_idx in (4, 5, 6):
+                try:
+                    if float(val) > 0:
+                        col = crimson_brand
+                except Exception:
+                    pass
+            elif c_idx == 9:
+                col = ink_muted
+            draw.text((cx + 14, y_c + y_off), txt, fill=col, font=fnt)
+            if cx > tx0:
+                draw.line([(cx, y_c), (cx, y_c + row_h)], fill=border_line, width=1)
+            cx += cw
+        y_c += row_h
 
-        draw.rounded_rectangle(
-            [x0, y0, x1, y1],
-            radius=20,
-            fill=white,
-            outline=line,
-            width=2
-        )
-
-        name = str(r[1] or "-")
-        nik = str(r[0] or "-")
-
-        draw.rounded_rectangle(
-            [x0, y0, x1, y0 + 12],
-            radius=8,
-            fill=crimson
-        )
-
-        draw.text((x0 + 28, y0 + 32), name, fill=burgundy, font=f_name)
-        draw.text((x0 + 28, y0 + 82), f"NIK: {nik}", fill=muted, font=f_nik)
-
-        grid_x = x0 + 22
-        grid_y = y0 + 125
-        cell_w = (card_w - 44) // 4
-        cell_h = 82
-
-        for m_idx, (label, data_idx, color) in enumerate(metrics):
-            col_idx = m_idx % 4
-            row_idx = m_idx // 4
-
-            cx = grid_x + col_idx * cell_w
-            cy = grid_y + row_idx * cell_h
-
-            draw.rounded_rectangle(
-                [cx + 4, cy, cx + cell_w - 5, cy + 72],
-                radius=10,
-                fill=(250, 248, 244),
-                outline=line,
-                width=1
-            )
-
-            value = str(r[data_idx] if r[data_idx] is not None else 0)
-
-            draw.text(
-                (cx + 14, cy + 8),
-                label,
-                fill=muted,
-                font=f_label
-            )
-            draw.text(
-                (cx + 14, cy + 31),
-                value,
-                fill=color,
-                font=f_value
-            )
-
-        update_text = str(r[9] or "-")
-        draw.line(
-            [(x0 + 25, y0 + 294), (x1 - 25, y0 + 294)],
-            fill=line,
-            width=1
-        )
-        draw.text(
-            (x0 + 28, y0 + 300),
-            f"Update terakhir: {update_text}",
-            fill=muted,
-            font=f_update
-        )
-
-        y += card_h + card_gap
-
-    draw.text(
-        (margin, H - 55),
-        "EQUISPARTA  |  Rekap Kehadiran Tim",
-        fill=muted,
-        font=f_foot
-    )
+    draw.text((40, H - 29), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
 
     buf = _io.BytesIO()
     img.save(buf, format="PNG")
