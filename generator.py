@@ -737,7 +737,7 @@ def _clean_ttd_image_file(raw_path: str, max_w: int = 140, max_h: int = 48):
     except Exception:
         return raw_path, max_w, max_h
 
-def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: int, span_rows: int, max_w: int = 150, max_h: int = 50):
+def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: int, span_rows: int, max_w: int = 160, max_h: int = 54):
     from openpyxl.drawing.image import Image as _XLImage
     from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
     from openpyxl.drawing.xdr import XDRPositiveSize2D
@@ -747,26 +747,25 @@ def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: 
     if not clean_p or tw <= 0 or th <= 0:
         return False
 
-    # Lebar aktual total kolom gabungan & tinggi total baris gabungan (dalam px)
+    # Hitung lebar total kolom gabungan & tinggi total baris gabungan (dalam px)
     col_w_px = 0.0
     for c in range(col_idx, col_idx + max(1, span_cols)):
         cw = ws.column_dimensions[_get_col_let(c)].width
-        col_w_px += (float(cw) * 7.5 if cw else 75.0)
+        col_w_px += (float(cw) * 8.2 if cw else 82.0)
 
     row_h_px = 0.0
     for r in range(row_idx, row_idx + max(1, span_rows)):
         rh = ws.row_dimensions[r].height
-        row_h_px += (float(rh) * 1.3333 if rh else 26.0)
+        row_h_px += (float(rh) * 1.3333 if rh else 28.0)
 
-    # Batasi lebar gambar maksimal 78% lebar area kotak agar tidak menabrak garis batas
-    if tw > col_w_px * 0.78 and col_w_px > 20:
-        ratio = (col_w_px * 0.78) / float(tw)
-        tw = max(32, int(round(tw * ratio)))
-        th = max(22, int(round(th * ratio)))
+    # Batasi lebar gambar maksimal 72% lebar kotak agar benar-benar di tengah dan tidak mepet garis batas
+    if tw > col_w_px * 0.72 and col_w_px > 20:
+        ratio = (col_w_px * 0.72) / float(tw)
+        tw = max(36, int(round(tw * ratio)))
+        th = max(24, int(round(th * ratio)))
 
-    # Pusatkan persis di tengah kotak (horizontal & vertikal)
-    off_x = max(2.0, (col_w_px - tw) / 2.0)
-    off_y = max(2.0, (row_h_px - th) / 2.0)
+    off_x = max(8.0, (col_w_px - tw) / 2.0)
+    off_y = max(4.0, (row_h_px - th) / 2.0)
     emu = 9525
 
     xl_img = _XLImage(clean_p)
