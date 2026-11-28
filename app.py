@@ -227,10 +227,14 @@ if missing_sakit_alerts:
     st.warning("⚠️ **Audit Surat Sakit Belum Dilampirkan:** " + ", ".join(missing_sakit_alerts))
 
 
+
+
+
 # === EQUISPARTA_SINGLE_EMP_UI ===
 def _render_single_employee_download_section(employees_list, spv_prof, c_dates, rec_obj, hol_map, app_map, p_key):
-    st.markdown("#### ?? Download File 1 per 1 (Per Karyawan)")
-    st.caption("Unduh file satu karyawan saja tanpa mengunduh seluruh paket ZIP. Gunakan tombol paket ZIP di bawah jika ingin mengunduh semua sekaligus.")
+    st.markdown("### ?? Download File 1 per 1 (Per Karyawan)")
+    st.caption("Pilih satu karyawan untuk mengunduh filenya saja tanpa mengunduh seluruh paket ZIP.")
+
     if not employees_list:
         st.info("Belum ada data karyawan aktif.")
         return
@@ -239,26 +243,33 @@ def _render_single_employee_download_section(employees_list, spv_prof, c_dates, 
     if not emp_opts:
         return
 
-    sel_one_id = st.selectbox(
-        "Pilih Karyawan",
-        list(emp_opts.keys()),
-        format_func=lambda k: f"{emp_opts[k].get('nama', k)} ? {emp_opts[k].get('jabatan', '')}",
-        key="spv_single_dl_emp",
-    )
-    sel_fmt = st.radio(
-        "Format File Satuan",
-        ["xlsx", "pdf"],
-        format_func=lambda x: "Excel (.xlsx)" if x == "xlsx" else "PDF (.pdf)",
-        horizontal=True,
-        key="spv_single_dl_fmt",
-    )
-    if st.button("?? Siapkan File Karyawan Terpilih", key="spv_prep_single_btn", use_container_width=True):
+    c_sel, c_fmt = st.columns([3, 2])
+    with c_sel:
+        sel_one_id = st.selectbox(
+            "Pilih Karyawan",
+            list(emp_opts.keys()),
+            format_func=lambda k: f"{emp_opts[k].get('nama', k)} ({emp_opts[k].get('jabatan', '-')})",
+            key="spv_single_dl_emp",
+        )
+    with c_fmt:
+        sel_fmt = st.radio(
+            "Format File",
+            ["xlsx", "pdf"],
+            format_func=lambda x: "Excel (.xlsx)" if x == "xlsx" else "PDF (.pdf)",
+            horizontal=True,
+            key="spv_single_dl_fmt",
+        )
+
+    if st.button("?? Siapkan File Satuan", key="spv_prep_single_btn", use_container_width=True):
         fn_caller = globals().get("generate_single_employee_file")
         if callable(fn_caller):
-            f_bytes, f_name, f_mime = fn_caller(
-                emp_opts[sel_one_id], spv_prof, c_dates, rec_obj, hol_map, app_map, fmt=sel_fmt
-            )
+            with st.spinner("Menyiapkan file karyawan terpilih..."):
+                f_bytes, f_name, f_mime = fn_caller(
+                    emp_opts[sel_one_id], spv_prof, c_dates, rec_obj, hol_map, app_map, fmt=sel_fmt
+                )
             st.session_state["single_dl_payload"] = (f_bytes, f_name, f_mime, sel_one_id, sel_fmt)
+        else:
+            st.error("Fungsi generate_single_employee_file belum ditemukan di generator.py.")
 
     payload_info = st.session_state.get("single_dl_payload")
     if isinstance(payload_info, tuple) and len(payload_info) >= 3:
@@ -958,6 +969,9 @@ else:
                             set_approval(spv_uid, period_key, eid, False)
                             st.rerun()
 
+        st.divider()
+        st.divider()
+        _render_single_employee_download_section(employees, spv_profile, cutoff_dates, all_records, holidays, approvals_map, period_key)
         st.divider()
         st.subheader("📦 Download Laporan Terpadu (Excel + PDF)")
         if st.button("🚀 Generate & Siapkan File ZIP (Excel + PDF)", type="primary", use_container_width=True):
