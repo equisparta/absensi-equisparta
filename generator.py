@@ -69,28 +69,28 @@ def _parse_driver_cell_date(val, fallback_year: int = 2026):
                 pass
     return None
 
-def _apply_today_cutoff_to_driver_sheet(ws, fallback_year: int = 2026):
+def _apply_today_cutoff_to_driver_sheet(ws, fallback_year: int = 2026, spv_name: str = ""):
     import datetime as _dt
     if ws is None:
         return
     today_d = _dt.date.today()
 
-    # Cari baris TGL pada blok mingguan (kolom B..H) lalu kosongkan isi hari (PAGI..SEWA MOTOR) jika tanggal > hari ini
     for r in range(1, ws.max_row + 1):
+        for c in range(1, ws.max_column + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and "(Supervisor)" in v and spv_name:
+                ws.cell(r, c).value = v.replace("(Supervisor)", f"({spv_name})")
+
         lbl = str(ws.cell(r, 1).value or "").strip().upper()
         if lbl in ("TGL", "TANGGAL"):
-            for c in range(2, 9):
+            for c in range(2, ws.max_column + 1):
                 dt_val = _parse_driver_cell_date(ws.cell(r, c).value, fallback_year=fallback_year)
                 if dt_val and dt_val > today_d:
-                    # Baris keterangan uang makan biasanya berada di r+2 s.d. r+6
-                    for rr in range(r + 2, min(ws.max_row + 1, r + 7)):
+                    for rr in range(r + 1, min(ws.max_row + 1, r + 8)):
                         row_kind = str(ws.cell(rr, 1).value or "").strip().upper()
-                        if row_kind in ("PAGI", "SIANG", "MALAM", "T. MALAM", "SEWA MOTOR"):
+                        if row_kind in ("PAGI", "SIANG", "MALAM", "T. MALAM", "SEWA MOTOR", "UANG MAKAN"):
                             ws.cell(rr, c).value = None
-# === END_EQUISPARTA_DRIVER_MEAL_TODAY_CAP ===
 
-
-# === EQUISPARTA_LEMBUR_ROW_PARAF_FIX ===
 def _clamp_kegiatan_10w_70c(val: str) -> str:
     import re as _re
     s = _re.sub(r"\s+", " ", str(val or "")).strip()
@@ -511,7 +511,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_emp_{emp['doc_id']}.png")
     if emp_ttd_path:
         if not _put_centered_ttd(ws_tunj, emp_ttd_path, col_idx=1, row_idx=ttd_emp_row, span_cols=3, span_rows=2, max_w=155, max_h=52):
-            ws_tunj.add_image(fit_image_to_box(emp_ttd_path, 115, 38), f"A{ttd_emp_row}")
+            _put_centered_ttd(ws, emp_ttd_path, col_idx=1, row_idx=65, span_cols=2, span_rows=3, max_w=135, max_h=46)
 
     spv_ttd_path = None
     if is_approved:
@@ -519,7 +519,7 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         spv_ttd_path = decode_base64_to_temp_png(spv.get("signature_b64"), "/tmp/ttd_spv_global.png")
         if spv_ttd_path:
             if not _put_centered_ttd(ws_tunj, spv_ttd_path, col_idx=4, row_idx=ttd_spv_row, span_cols=2, span_rows=2, max_w=155, max_h=52):
-                ws_tunj.add_image(fit_image_to_box(spv_ttd_path, 115, 38), f"D{ttd_spv_row}")
+                _put_centered_ttd(ws, spv_ttd_path, col_idx=4, row_idx=65, span_cols=3, span_rows=3, max_w=145, max_h=46)
 
     # 5. Isi Sheet LEMBUR (SPL)
     end_d = cutoff_dates[-1]
@@ -610,8 +610,9 @@ def build_sos_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         ws["D68"] = f"({spv.get('nama_spv', 'Supervisor')})"
 
     _yr_cap = cutoff_dates[-1].year if ('cutoff_dates' in locals() and cutoff_dates) else 2026
+    _spv_nm = spv.get('nama', '') if ('spv' in locals() and isinstance(spv, dict)) else ''
     for _ws_d in wb.worksheets:
-        _apply_today_cutoff_to_driver_sheet(_ws_d, fallback_year=_yr_cap)
+        _apply_today_cutoff_to_driver_sheet(_ws_d, fallback_year=_yr_cap, spv_name=_spv_nm)
     wb.save(output_path)
 
 
