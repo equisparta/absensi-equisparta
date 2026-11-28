@@ -18,7 +18,7 @@ from rules_engine import (
     BULAN_INDO, HARI_INDO,
     generate_cutoff_dates
 )
-from generator import generate_zip_bundle
+from generator import generate_single_employee_file, generate_zip_bundle
 
 st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="📋", layout="centered")
 
@@ -225,6 +225,53 @@ for emp in employees:
 
 if missing_sakit_alerts:
     st.warning("⚠️ **Audit Surat Sakit Belum Dilampirkan:** " + ", ".join(missing_sakit_alerts))
+
+
+# === EQUISPARTA_SINGLE_EMP_UI ===
+def _render_single_employee_download_section(employees_list, spv_prof, c_dates, rec_obj, hol_map, app_map, p_key):
+    st.markdown("#### ?? Download File 1 per 1 (Per Karyawan)")
+    st.caption("Unduh file satu karyawan saja tanpa mengunduh seluruh paket ZIP. Gunakan tombol paket ZIP di bawah jika ingin mengunduh semua sekaligus.")
+    if not employees_list:
+        st.info("Belum ada data karyawan aktif.")
+        return
+
+    emp_opts = {str(e.get("doc_id") or e.get("id")): e for e in employees_list if (e.get("doc_id") or e.get("id"))}
+    if not emp_opts:
+        return
+
+    sel_one_id = st.selectbox(
+        "Pilih Karyawan",
+        list(emp_opts.keys()),
+        format_func=lambda k: f"{emp_opts[k].get('nama', k)} ? {emp_opts[k].get('jabatan', '')}",
+        key="spv_single_dl_emp",
+    )
+    sel_fmt = st.radio(
+        "Format File Satuan",
+        ["xlsx", "pdf"],
+        format_func=lambda x: "Excel (.xlsx)" if x == "xlsx" else "PDF (.pdf)",
+        horizontal=True,
+        key="spv_single_dl_fmt",
+    )
+    if st.button("?? Siapkan File Karyawan Terpilih", key="spv_prep_single_btn", use_container_width=True):
+        fn_caller = globals().get("generate_single_employee_file")
+        if callable(fn_caller):
+            f_bytes, f_name, f_mime = fn_caller(
+                emp_opts[sel_one_id], spv_prof, c_dates, rec_obj, hol_map, app_map, fmt=sel_fmt
+            )
+            st.session_state["single_dl_payload"] = (f_bytes, f_name, f_mime, sel_one_id, sel_fmt)
+
+    payload_info = st.session_state.get("single_dl_payload")
+    if isinstance(payload_info, tuple) and len(payload_info) >= 3:
+        f_bytes, f_name, f_mime = payload_info[0], payload_info[1], payload_info[2]
+        st.download_button(
+            label=f"?? Download {f_name}",
+            data=f_bytes,
+            file_name=f_name,
+            mime=f_mime,
+            key="spv_exec_single_dl_btn",
+            use_container_width=True,
+        )
+# === END_EQUISPARTA_SINGLE_EMP_UI ===
 
 # === EQUISPARTA_SPV_PREVIEW_BLOCK ===
 TEAM_ORDER_REF = [

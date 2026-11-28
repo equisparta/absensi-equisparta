@@ -450,3 +450,69 @@ def generate_zip_bundle(employees, spv_profile, cutoff_dates, all_records, holid
     shutil.rmtree(work_dir, ignore_errors=True)
     zip_buffer.seek(0)
     return zip_buffer
+# === EQUISPARTA_SINGLE_FILE_DOWNLOAD ===
+def generate_single_employee_file(emp, spv_profile, cutoff_dates, all_records, holidays, approvals_map, fmt: str = "xlsx"):
+    import io as _io
+    import os as _os
+    import tempfile as _tempfile
+    import zipfile as _zipfile
+    import shutil as _shutil
+    import subprocess as _subprocess
+
+    eid = emp.get("doc_id") or emp.get("id") or "emp"
+    emp_records = (all_records or {}).get(eid, {})
+    is_approved = bool((approvals_map or {}).get(eid, {}).get("approved", False))
+    safe_nama = safe_filename(emp.get("nama") or eid)
+
+    with _tempfile.TemporaryDirectory() as tmpdir:
+        zip_out = _os.path.join(tmpdir, "single_bundle.zip")
+        buf = generate_zip_bundle([emp], spv_profile, cutoff_dates, {eid: emp_records}, holidays, {eid: {"approved": is_approved}})
+        with open(zip_out, "wb") as fz:
+            fz.write(buf.getvalue())
+
+        extract_dir = _os.path.join(tmpdir, "extracted")
+        _os.makedirs(extract_dir, exist_ok=True)
+        with _zipfile.ZipFile(zip_out, "r") as zf:
+            zf.extractall(extract_dir)
+
+        xlsx_candidates = []
+        pdf_candidates = []
+        for root, _, files in _os.walk(extract_dir):
+            for fn in files:
+                fp = _os.path.join(root, fn)
+                low = fn.lower()
+                if low.endswith(".xlsx"):
+                    xlsx_candidates.append((fn, fp))
+                elif low.endswith(".pdf"):
+                    pdf_candidates.append((fn, fp))
+
+        if fmt.lower() == "pdf":
+            if pdf_candidates:
+                fn_p, fp_p = pdf_candidates[0]
+                with open(fp_p, "rb") as fp_f:
+                    return fp_f.read(), fn_p, "application/pdf"
+            if xlsx_candidates:
+                fn_x, fp_x = xlsx_candidates[0]
+                soffice = _shutil.which("soffice") or _shutil.which("libreoffice")
+                if soffice:
+                    _subprocess.run(
+                        [soffice, "--headless", "--convert-to", "pdf", "--outdir", extract_dir, fp_x],
+                        check=False,
+                        stdout=_subprocess.DEVNULL,
+                        stderr=_subprocess.DEVNULL,
+                    )
+                    base_no_ext = _os.path.splitext(fn_x)[0] + ".pdf"
+                    conv_pdf = _os.path.join(extract_dir, base_no_ext)
+                    if _os.path.exists(conv_pdf):
+                        with open(conv_pdf, "rb") as cp_f:
+                            return cp_f.read(), base_no_ext, "application/pdf"
+
+        if xlsx_candidates:
+            fn_x, fp_x = xlsx_candidates[0]
+            with open(fp_x, "rb") as fx_f:
+                return fx_f.read(), fn_x, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+        # Fallback terakhir jika struktur nama file berbeda
+        mem = _io.BytesIO(buf.getvalue())
+        return mem.getvalue(), f"Form_{safe_nama}_{eid}.zip", "application/zip"
+# === END_EQUISPARTA_SINGLE_FILE_DOWNLOAD ===
