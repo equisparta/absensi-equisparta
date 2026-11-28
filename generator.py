@@ -75,25 +75,92 @@ def _apply_today_cutoff_to_driver_sheet(ws, fallback_year: int = 2026, spv_name:
         return
     today_d = _dt.date.today()
 
+    def _terbilang_id(n: int) -> str:
+        n = int(round(n))
+        if n <= 0:
+            return "Nol Rupiah"
+        satuan = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"]
+        def _spell(x: int) -> str:
+            if x < 12:
+                return satuan[x]
+            if x < 20:
+                return _spell(x - 10) + " Belas"
+            if x < 100:
+                return _spell(x // 10) + " Puluh" + (" " + _spell(x % 10) if x % 10 else "")
+            if x < 200:
+                return "Seratus" + (" " + _spell(x - 100) if x % 100 else "")
+            if x < 1000:
+                return _spell(x // 100) + " Ratus" + (" " + _spell(x % 100) if x % 100 else "")
+            if x < 2000:
+                return "Seribu" + (" " + _spell(x - 1000) if x % 1000 else "")
+            if x < 1_000_000:
+                return _spell(x // 1000) + " Ribu" + (" " + _spell(x % 1000) if x % 1000 else "")
+            if x < 1_000_000_000:
+                return _spell(x // 1_000_000) + " Juta" + (" " + _spell(x % 1_000_000) if x % 1_000_000 else "")
+            return str(x)
+        return " ".join(_spell(n).split()) + " Rupiah"
+
+    # 1. Isi nama SPV jika masih placeholder & kosongkan input uang makan setelah hari ini
+    tgl_rows = []
     for r in range(1, ws.max_row + 1):
         for c in range(1, ws.max_column + 1):
             v = ws.cell(r, c).value
             if isinstance(v, str) and "(Supervisor)" in v and spv_name:
                 ws.cell(r, c).value = v.replace("(Supervisor)", f"({spv_name})")
 
-        # Label TGL berada di kolom A atau B (misal B11, B21, B31, B41, B51)
         lbl_a = str(ws.cell(r, 1).value or "").strip().upper()
         lbl_b = str(ws.cell(r, 2).value or "").strip().upper()
         if "TGL" in (lbl_a, lbl_b) or "TANGGAL" in (lbl_a, lbl_b):
+            tgl_rows.append(r)
             for c in range(2, min(ws.max_column + 1, 11)):
                 dt_val = _parse_driver_cell_date(ws.cell(r, c).value, fallback_year=fallback_year)
                 if dt_val and dt_val > today_d:
-                    # Kosongkan isi PAGI..SEWA MOTOR pada blok mingguan di bawah baris TGL ini
                     for rr in range(r + 1, min(ws.max_row + 1, r + 9)):
                         kind_a = str(ws.cell(rr, 1).value or "").strip().upper()
                         kind_b = str(ws.cell(rr, 2).value or "").strip().upper()
                         if any(k in (kind_a, kind_b) for k in ("PAGI", "SIANG", "MALAM", "T. MALAM", "SEWA MOTOR", "UANG MAKAN")):
                             ws.cell(rr, c).value = None
+
+    # 2. Hitung ulang nilai angka di baris TOTAL tiap blok mingguan & grand total agar tidak kosong saat dikonversi
+    grand_total = 0.0
+    weekly_total_rows = []
+    for r_tgl in tgl_rows:
+        meal_r_start = r_tgl + 2
+        meal_r_end = min(ws.max_row, r_tgl + 6)
+        tot_row = None
+        for rr in range(meal_r_end + 1, min(ws.max_row + 1, r_tgl + 9)):
+            k_lbl = str(ws.cell(rr, 1).value or "").strip().upper()
+            if k_lbl == "TOTAL":
+                tot_row = rr
+                break
+        if tot_row is not None:
+            weekly_total_rows.append(tot_row)
+            wk_sum = 0.0
+            for c in range(3, 10):
+                col_sum = 0.0
+                for mr in range(meal_r_start, meal_r_end + 1):
+                    mv = ws.cell(mr, c).value
+                    if isinstance(mv, (int, float)):
+                        col_sum += float(mv)
+                wk_sum += col_sum
+            grand_total += wk_sum
+            # Jika sel J{tot_row} berformula, pertahankan formula tetapi isi cache/nilai fallback jika perlu
+            j_val = ws.cell(tot_row, 10).value
+            if j_val is None or not str(j_val).startswith("="):
+                ws.cell(tot_row, 10).value = int(round(wk_sum))
+
+    # Isi grand total & terbilang di baris ringkasan bawah (biasanya Row 60 & Row 61)
+    for r in range(1, ws.max_row + 1):
+        f_lbl = str(ws.cell(r, 6).value or "").strip().upper()
+        if f_lbl == "TOTAL":
+            j_cell = ws.cell(r, 10).value
+            if j_cell is None or not str(j_cell).startswith("="):
+                ws.cell(r, 10).value = int(round(grand_total))
+        if "TERBILANG" in f_lbl:
+            # Tulis teks terbilang di kolom G (col 7) jika kosong atau ArrayFormula
+            g_cell = ws.cell(r, 7)
+            if g_cell.value is None or not isinstance(g_cell.value, str):
+                g_cell.value = _terbilang_id(int(round(grand_total)))
 
 def _clamp_kegiatan_10w_70c(val: str) -> str:
     import re as _re
