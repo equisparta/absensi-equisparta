@@ -20,6 +20,42 @@ from rules_engine import (
 )
 from generator import generate_single_employee_file, generate_zip_bundle
 
+# === EQUISPARTA_KEGIATAN_LIMIT_UI ===
+def _sanitize_kegiatan_10w_70c(text: str, max_words: int = 10, max_chars: int = 70) -> str:
+    import re as _re
+    cleaned = _re.sub(r"\s+", " ", str(text or "")).strip()
+    if not cleaned:
+        return ""
+    words = cleaned.split(" ")
+    if len(words) > max_words:
+        cleaned = " ".join(words[:max_words]).strip()
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars].rstrip()
+        if " " in cleaned and not cleaned.endswith(" "):
+            # Hindari memotong setengah kata jika masih menyisakan spasi
+            trimmed = cleaned.rsplit(" ", 1)[0].strip()
+            if len(trimmed) >= max(10, int(max_chars * 0.65)):
+                cleaned = trimmed
+    return cleaned
+
+def _render_kegiatan_sc_input(label: str = "Kegiatan Lembur (Maks. 10 kata / 70 huruf)", default_val: str = "", key: str = "sc_kegiatan_inp"):
+    raw_val = st.text_input(
+        label,
+        value=default_val,
+        max_chars=70,
+        key=key,
+        help="Maksimal 10 kata atau 70 huruf agar tampilan di form LEMBUR tetap 1 baris rapi.",
+    )
+    words_list = [w for w in str(raw_val or "").strip().split() if w]
+    if len(words_list) > 10:
+        capped = _sanitize_kegiatan_10w_70c(raw_val, max_words=10, max_chars=70)
+        st.caption(f"?? Dibatasi otomatis ke 10 kata ({len(capped)}/70 huruf).")
+        return capped
+    st.caption(f"Panjang: {len(raw_val)}/70 huruf ? {len(words_list)}/10 kata")
+    return _sanitize_kegiatan_10w_70c(raw_val, max_words=10, max_chars=70)
+# === END_EQUISPARTA_KEGIATAN_LIMIT_UI ===
+
+
 st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="📋", layout="centered")
 
 def img_file_to_b64(uploaded_file, max_dim=900):

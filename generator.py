@@ -19,6 +19,60 @@ from rules_engine import (
     calculate_driver_sos_allowance,
 )
 
+# === EQUISPARTA_LEMBUR_ROW_PARAF_FIX ===
+def _clamp_kegiatan_10w_70c(val: str) -> str:
+    import re as _re
+    s = _re.sub(r"\s+", " ", str(val or "")).strip()
+    if not s:
+        return ""
+    words = s.split(" ")
+    if len(words) > 10:
+        s = " ".join(words[:10]).strip()
+    if len(s) > 70:
+        s = s[:70].rstrip()
+        if " " in s:
+            cut = s.rsplit(" ", 1)[0].strip()
+            if len(cut) >= 40:
+                s = cut
+    return s
+
+def _style_lembur_row_and_paraf(ws_lem, r_lbr: int, reason_text: str, spv_ttd_p: str, approved_flag: bool):
+    from openpyxl.styles import Alignment as _Alignment
+
+    clean_txt = _clamp_kegiatan_10w_70c(reason_text)
+    ws_lem.cell(r_lbr, 7).value = clean_txt
+
+    # Pastikan kolom G cukup lebar agar teks <= 70 huruf tampil 1 baris rapi seperti referensi
+    cur_g_w = ws_lem.column_dimensions["G"].width or 0.0
+    if cur_g_w < 44.0:
+        ws_lem.column_dimensions["G"].width = 44.0
+
+    # Tinggi baris proporsional (1 baris rapi, tidak kepotong maupun melebar berlebih)
+    target_pt = 20.0
+    cur_h = ws_lem.row_dimensions[r_lbr].height or 0.0
+    if cur_h < target_pt or cur_h > 26.0:
+        ws_lem.row_dimensions[r_lbr].height = target_pt
+
+    cell_g = ws_lem.cell(r_lbr, 7)
+    old_g_align = cell_g.alignment
+    cell_g.alignment = _Alignment(
+        horizontal=old_g_align.horizontal if (old_g_align and old_g_align.horizontal) else "center",
+        vertical="center",
+        wrap_text=False,
+    )
+
+    if approved_flag and spv_ttd_p:
+        if "center_ttd_in_cell" in globals() and callable(globals()["center_ttd_in_cell"]):
+            globals()["center_ttd_in_cell"](
+                ws_lem, spv_ttd_p, col_idx=8, row_idx=r_lbr, max_w=64, max_h=20, span_cols=1, span_rows=1
+            )
+        elif "add_centered_image" in globals() and callable(globals()["add_centered_image"]):
+            globals()["add_centered_image"](
+                ws_lem, spv_ttd_p, 64, 20, col_idx=8, row_idx=r_lbr, span_cols=1, span_rows=1
+            )
+# === END_EQUISPARTA_LEMBUR_ROW_PARAF_FIX ===
+
+
 # === EQUISPARTA_HEADER_ROW10_FIX ===
 def _normalize_tunjangan_header_row10(ws):
     from openpyxl.styles import Alignment as _Alignment
