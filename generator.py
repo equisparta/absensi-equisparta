@@ -20,18 +20,83 @@ from rules_engine import (
 )
 
 # === EQUISPARTA_TODAY_CUTOFF_AND_TTD_FIX ===
+def _parse_item_date_safe(item: dict, fallback_year: int = 2026):
+    import datetime as _dt
+    if not isinstance(item, dict):
+        return None
+    for k in ("date", "tgl", "tanggal_date", "dt"):
+        v = item.get(k)
+        if isinstance(v, _dt.datetime):
+            return v.date()
+        if isinstance(v, _dt.date):
+            return v
+        if isinstance(v, str) and v.strip():
+            s = v.strip()[:10]
+            for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+                try:
+                    return _dt.datetime.strptime(s, fmt).date()
+                except ValueError:
+                    pass
+    tgl_num = item.get("tanggal")
+    bln_val = item.get("bulan")
+    month_map = {
+        "januari": 1, "februari": 2, "maret": 3, "april": 4, "mei": 5, "juni": 6,
+        "juli": 7, "agustus": 8, "september": 9, "oktober": 10, "november": 11, "desember": 12,
+        "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7, "agu": 8, "sep": 9, "okt": 10, "nov": 11, "des": 12,
+    }
+    try:
+        d_int = int(tgl_num)
+        m_int = None
+        if isinstance(bln_val, int):
+            m_int = bln_val
+        elif isinstance(bln_val, str):
+            m_int = month_map.get(bln_val.strip().lower())
+        if m_int and 1 <= d_int <= 31:
+            return _dt.date(int(fallback_year), int(m_int), int(d_int))
+    except Exception:
+        pass
+    return None
+
 def flatten_png_transparent_to_white(img_obj):
-    from PIL import Image as _Image
+    from PIL import Image as _Image, ImageOps as _ImageOps, ImageStat as _ImageStat
     if img_obj is None:
         return None
-    if img_obj.mode in ("RGBA", "LA") or ("transparency" in getattr(img_obj, "info", {})):
-        rgba = img_obj.convert("RGBA")
-        white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-        composited = _Image.alpha_composite(white_bg, rgba)
-        return composited.convert("RGB")
-    return img_obj.convert("RGB")
 
-def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int = 115, max_h: int = 38, span_cols: int = 1, span_rows: int = 1):
+    im = img_obj
+    has_alpha = (
+        im.mode in ("RGBA", "LA")
+        or ("transparency" in getattr(im, "info", {}))
+        or (im.mode == "P" and "transparency" in getattr(im, "info", {}))
+    )
+
+    if has_alpha:
+        rgba = im.convert("RGBA")
+        # Jika kanal alpha seluruhnya 0 (kadang terjadi pada PNG transparan tertentu), pulihkan alpha dari intensitas/mask
+        alpha_ext = rgba.getchannel("A").getextrema()
+        if alpha_ext == (0, 0):
+            rgb_tmp = rgba.convert("RGB")
+            gray = rgb_tmp.convert("L")
+            # Tinta hitam di atas background transparan/putih
+            mask = _ImageOps.invert(gray)
+            white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+            ink_black = _Image.new("RGBA", rgba.size, (20, 20, 40, 255))
+            composited = _Image.composite(ink_black, white_bg, mask)
+            return composited.convert("RGB")
+
+        white_bg = _Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        composited = _Image.alpha_composite(white_bg, rgba).convert("RGB")
+    else:
+        composited = im.convert("RGB")
+
+    # Cek jika hasil gambar terlalu gelap keseluruhan (misalnya tinta gelap di latar transparan yg sudah ter-flatten ke hitam)
+    mean_val = sum(_ImageStat.Stat(composited).mean) / 3.0
+    if mean_val < 40.0:
+        inv = _ImageOps.invert(composited)
+        return inv
+
+    return composited
+
+def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int = 135, max_h: int = 42, span_cols: int = 1, span_rows: int = 1):
     import os as _os
     from PIL import Image as _Image
     from openpyxl.drawing.image import Image as _XLImage
@@ -47,9 +112,9 @@ def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int
             w_px, h_px = clean_rgb.size
             if w_px <= 0 or h_px <= 0:
                 return False
-            scale = min(max_w / float(w_px), max_h / float(h_px), 1.0)
-            target_w = max(1, int(round(w_px * scale)))
-            target_h = max(1, int(round(h_px * scale)))
+            scale = min(max_w / float(w_px), max_h / float(h_px))
+            target_w = max(24, int(round(w_px * scale)))
+            target_h = max(18, int(round(h_px * scale)))
             resized = clean_rgb.resize((target_w, target_h), _Image.Resampling.LANCZOS)
             clean_path = _os.path.splitext(img_path)[0] + "_clean_white.png"
             resized.save(clean_path, format="PNG")
@@ -61,12 +126,12 @@ def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int
     for c in range(col_idx, col_idx + max(1, span_cols)):
         c_let = _get_col_let(c)
         cw = ws.column_dimensions[c_let].width
-        col_w_px += (float(cw) * 7.5 if cw else 72.0)
+        col_w_px += (float(cw) * 7.5 if cw else 78.0)
 
     row_h_px = 0.0
     for r in range(row_idx, row_idx + max(1, span_rows)):
         rh = ws.row_dimensions[r].height
-        row_h_px += (float(rh) * 1.3333 if rh else 24.0)
+        row_h_px += (float(rh) * 1.3333 if rh else 32.0)
 
     offset_x_px = max(2.0, (col_w_px - target_w) / 2.0)
     offset_y_px = max(2.0, (row_h_px - target_h) / 2.0)
@@ -92,6 +157,9 @@ def center_ttd_in_cell(ws, img_path: str, col_idx: int, row_idx: int, max_w: int
     ws.add_image(xl_img)
     return True
 # === END_EQUISPARTA_TODAY_CUTOFF_AND_TTD_FIX ===
+
+
+
 
 
 HOLIDAY_FILL = PatternFill(start_color="F4CCCC", end_color="F4CCCC", fill_type="solid")
@@ -251,6 +319,10 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     sick_images = []
     import datetime as _dt
     _today_limit = _dt.date.today()
+    import datetime as _dt
+    _today_cap = _dt.date.today()
+    _period_yr = cutoff_dates[-1].year if cutoff_dates else _today_cap.year
+
     for idx, item in enumerate(rows_tunjangan):
         row = 11 + idx
         if row > 11:
@@ -258,18 +330,14 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
         ws_tunj.cell(row, 1).value = item["tanggal"]
         ws_tunj.cell(row, 2).value = item["bulan"]
 
-        if item["is_shaded"]:
+        _parsed_d = _parse_item_date_safe(item, fallback_year=_period_yr)
+        _is_after_today = bool(_parsed_d and _parsed_d > _today_cap)
+
+        if item["is_shaded"] and not _is_after_today:
             for c in range(1, 8):
                 ws_tunj.cell(row, c).fill = HOLIDAY_FILL
 
-        _item_date = item.get("date") or item.get("tgl")
-        _is_future = False
-        if isinstance(_item_date, _dt.datetime):
-            _is_future = _item_date.date() > _today_limit
-        elif isinstance(_item_date, _dt.date):
-            _is_future = _item_date > _today_limit
-
-        if _is_future:
+        if _is_after_today:
             for c in range(3, 8):
                 ws_tunj.cell(row, c).value = None
         else:
@@ -279,10 +347,9 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
             ws_tunj.cell(row, 6).value = item["col_g"]
             ws_tunj.cell(row, 7).value = item["col_h"]
 
-        if item.get("sick_letter_b64"):
-            d_label = f"{item['tanggal']} {item['bulan']}"
-            sick_images.append((d_label, item["sick_letter_b64"]))
-
+            if item.get("sick_letter_b64"):
+                d_label = f"{item['tanggal']} {item['bulan']}"
+                sick_images.append((d_label, item["sick_letter_b64"]))
     # Tempel TTD di sheet TUNJANGAN
     emp_ttd_path = decode_base64_to_temp_png(emp.get("signature_b64"), f"/tmp/ttd_emp_{emp['doc_id']}.png")
     if emp_ttd_path:
