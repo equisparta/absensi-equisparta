@@ -19,6 +19,77 @@ from rules_engine import (
     calculate_driver_sos_allowance,
 )
 
+# === EQUISPARTA_DRIVER_MEAL_TODAY_CAP ===
+def _parse_driver_cell_date(val, fallback_year: int = 2026):
+    import datetime as _dt
+    if isinstance(val, _dt.datetime):
+        return val.date()
+    if isinstance(val, _dt.date):
+        return val
+    if not isinstance(val, str):
+        return None
+    s = val.strip()
+    if not s:
+        return None
+    month_map = {
+        "jan": 1, "januari": 1,
+        "feb": 2, "februari": 2,
+        "mar": 3, "maret": 3,
+        "apr": 4, "april": 4,
+        "mei": 5, "may": 5,
+        "jun": 6, "juni": 6,
+        "jul": 7, "juli": 7,
+        "agu": 8, "ags": 8, "agustus": 8, "aug": 8,
+        "sep": 9, "september": 9,
+        "okt": 10, "oktober": 10, "oct": 10,
+        "nov": 11, "november": 11,
+        "des": 12, "desember": 12, "dec": 12,
+    }
+    for fmt in ("%d-%b-%y", "%d-%b-%Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d"):
+        try:
+            d_obj = _dt.datetime.strptime(s, fmt).date()
+            if d_obj.year < 100:
+                d_obj = d_obj.replace(year=2000 + d_obj.year)
+            return d_obj
+        except ValueError:
+            pass
+    parts = s.replace("/", "-").split("-")
+    if len(parts) >= 2 and parts[0].isdigit():
+        day_i = int(parts[0])
+        m_str = parts[1].strip().lower()
+        yr_i = fallback_year
+        if len(parts) >= 3 and parts[2].strip().isdigit():
+            y_raw = int(parts[2].strip())
+            yr_i = (2000 + y_raw) if y_raw < 100 else y_raw
+        m_i = month_map.get(m_str)
+        if m_i and 1 <= day_i <= 31:
+            try:
+                return _dt.date(yr_i, m_i, day_i)
+            except ValueError:
+                pass
+    return None
+
+def _apply_today_cutoff_to_driver_sheet(ws, fallback_year: int = 2026):
+    import datetime as _dt
+    if ws is None:
+        return
+    today_d = _dt.date.today()
+
+    # Cari baris TGL pada blok mingguan (kolom B..H) lalu kosongkan isi hari (PAGI..SEWA MOTOR) jika tanggal > hari ini
+    for r in range(1, ws.max_row + 1):
+        lbl = str(ws.cell(r, 1).value or "").strip().upper()
+        if lbl in ("TGL", "TANGGAL"):
+            for c in range(2, 9):
+                dt_val = _parse_driver_cell_date(ws.cell(r, c).value, fallback_year=fallback_year)
+                if dt_val and dt_val > today_d:
+                    # Baris keterangan uang makan biasanya berada di r+2 s.d. r+6
+                    for rr in range(r + 2, min(ws.max_row + 1, r + 7)):
+                        row_kind = str(ws.cell(rr, 1).value or "").strip().upper()
+                        if row_kind in ("PAGI", "SIANG", "MALAM", "T. MALAM", "SEWA MOTOR"):
+                            ws.cell(rr, c).value = None
+# === END_EQUISPARTA_DRIVER_MEAL_TODAY_CAP ===
+
+
 # === EQUISPARTA_LEMBUR_ROW_PARAF_FIX ===
 def _clamp_kegiatan_10w_70c(val: str) -> str:
     import re as _re
@@ -538,6 +609,9 @@ def build_sos_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
             center_ttd_in_cell(ws, spv_ttd_path, col_idx=4, row_idx=65, max_w=130, max_h=44, span_cols=3, span_rows=3)
         ws["D68"] = f"({spv.get('nama_spv', 'Supervisor')})"
 
+    _yr_cap = cutoff_dates[-1].year if ('cutoff_dates' in locals() and cutoff_dates) else 2026
+    for _ws_d in wb.worksheets:
+        _apply_today_cutoff_to_driver_sheet(_ws_d, fallback_year=_yr_cap)
     wb.save(output_path)
 
 
