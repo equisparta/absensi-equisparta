@@ -98,7 +98,7 @@ def _normalize_tunjangan_header_row10(ws):
         cell.alignment = _Alignment(
             horizontal="center",
             vertical="center",
-            wrap_text=True,
+            wrap_text=False,
         )
 # === END_EQUISPARTA_HEADER_ROW10_FIX ===
 
@@ -484,19 +484,12 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
                 ws_lembur.cell(r_lbr, 6).value = f"{durasi:g} Jam"
         except Exception:
             pass
-        ws_lembur.cell(r_lbr, 7).value = l_item["reason"]
+        _format_lembur_row_clean(ws_lembur, r_lbr, l_item.get("reason", ""), spv_ttd_path, bool(is_approved))
 
-        if is_approved and spv_ttd_path:
-            add_centered_image(ws_lembur, spv_ttd_path, 55, 22, col_idx=8, row_idx=r_lbr, span_cols=1, span_rows=1)
-
-    ws_lembur.row_dimensions[33].height = 42
-    ws_lembur.row_dimensions[34].height = 20
     if emp_ttd_path:
-        if not center_ttd_in_cell(ws_lembur, emp_ttd_path, col_idx=1, row_idx=33, max_w=110, max_h=34, span_cols=2, span_rows=1):
-            add_centered_image(ws_lembur, emp_ttd_path, 110, 34, col_idx=1, row_idx=33, span_cols=2, span_rows=1)
+        _put_centered_ttd(ws_lembur, emp_ttd_path, col_idx=1, row_idx=33, span_cols=2, span_rows=1, max_w=135, max_h=44)
     if is_approved and spv_ttd_path:
-        if not center_ttd_in_cell(ws_lembur, spv_ttd_path, col_idx=5, row_idx=33, max_w=110, max_h=34, span_cols=2, span_rows=1):
-            add_centered_image(ws_lembur, spv_ttd_path, 110, 34, col_idx=5, row_idx=33, span_cols=2, span_rows=1)
+        _put_centered_ttd(ws_lembur, spv_ttd_path, col_idx=5, row_idx=33, span_cols=2, span_rows=1, max_w=135, max_h=44)
 
     # 6. Isi Sheet Lampiran Surat Izin Sakit
     if sick_images:
@@ -771,20 +764,20 @@ def _put_centered_ttd(ws, raw_path: str, col_idx: int, row_idx: int, span_cols: 
     col_w_px = 0.0
     for c in range(col_idx, col_idx + max(1, span_cols)):
         cw = ws.column_dimensions[_get_col_let(c)].width
-        col_w_px += (float(cw) * 7.2 if cw else 72.0)
+        col_w_px += (float(cw) * 6.8 if cw else 68.0)
 
     row_h_px = 0.0
     for r in range(row_idx, row_idx + max(1, span_rows)):
         rh = ws.row_dimensions[r].height
         row_h_px += (float(rh) * 1.3333 if rh else 24.0)
 
-    if tw > col_w_px * 0.82 and col_w_px > 20:
-        ratio = (col_w_px * 0.82) / float(tw)
-        tw = max(28, int(round(tw * ratio)))
-        th = max(20, int(round(th * ratio)))
+    if tw > col_w_px * 0.80 and col_w_px > 20:
+        ratio = (col_w_px * 0.80) / float(tw)
+        tw = max(24, int(round(tw * ratio)))
+        th = max(16, int(round(th * ratio)))
 
     off_x = max(2.0, (col_w_px - tw) / 2.0)
-    off_y = max(2.0, (row_h_px - th) / 2.0)
+    off_y = max(1.0, (row_h_px - th) / 2.0)
     emu = 9525
 
     xl_img = _XLImage(clean_p)
@@ -823,12 +816,12 @@ def _format_lembur_row_clean(ws_lem, r_lbr: int, reason_val: str, spv_path: str,
         ws_lem.column_dimensions["G"].width = 46.0
 
     # Beri ruang baris yang aman agar teks 1-2 baris tidak kepotong di atas/bawah
-    ws_lem.row_dimensions[r_lbr].height = 24.0
+    ws_lem.row_dimensions[r_lbr].height = 19.5
     cell_g = ws_lem.cell(r_lbr, 7)
     cell_g.alignment = _Alignment(
         horizontal=cell_g.alignment.horizontal if (cell_g.alignment and cell_g.alignment.horizontal) else "center",
         vertical="center",
-        wrap_text=True,
+        wrap_text=False,
     )
 
     if approved and spv_path:
