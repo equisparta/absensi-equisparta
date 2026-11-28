@@ -312,16 +312,16 @@ def _iter_record_entries(records_obj):
                 for eid, dmap in v1.items():
                     if isinstance(dmap, dict):
                         for dstr, pay in dmap.items():
-                            if isinstance(pay, dict):
+                            if isinstance(pay, dict) and not pay.get("_deleted"):
                                 entries.append((str(eid), str(dstr), pay))
             else:
                 for dstr, pay in v1.items():
-                    if isinstance(pay, dict):
+                    if isinstance(pay, dict) and not pay.get("_deleted"):
                         entries.append((str(k1), str(dstr), pay))
     return entries
 
 def _get_overtime_info(pay: dict):
-    if not isinstance(pay, dict):
+    if not isinstance(pay, dict) or pay.get("_deleted"):
         return False, "", ""
 
     lbr_obj = pay.get("lembur")
@@ -508,10 +508,149 @@ def _extract_overtime_from_records(employees_list, records_obj):
     overtime_rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
     return _pd.DataFrame(overtime_rows)
 
-def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
+def _lookup_existing_record(records_obj, eid: str, dstr: str) -> dict:
+    if not isinstance(records_obj, dict):
+        return {}
+    for k1, v1 in records_obj.items():
+        if not isinstance(v1, dict):
+            continue
+        if str(k1) == str(eid) and isinstance(v1.get(dstr), dict):
+            return dict(v1.get(dstr) or {})
+        sub = v1.get(eid)
+        if isinstance(sub, dict) and isinstance(sub.get(dstr), dict):
+            return dict(sub.get(dstr) or {})
+    return {}
+
+def _render_spv_preview_editor(employees_list, records_obj):
+    if not employees_list:
+        return
+
+    with st.expander("?? Edit atau Hapus Data Kehadiran / Lembur pada Preview", expanded=False):
+        emp_sorted = sorted(
+            list(employees_list),
+            key=lambda e: _spv_order_key(
+                _resolve_clean_nik(e, nama_val=e.get("nama", ""), fallback_id=e.get("doc_id", "")),
+                e.get("nama", ""),
+            ),
+        )
+        emp_map = {str(e.get("doc_id") or e.get("id")): e for e in emp_sorted if (e.get("doc_id") or e.get("id"))}
+        if not emp_map:
+            return
+
+        sel_eid = st.selectbox(
+            "Pilih Anggota Tim",
+            list(emp_map.keys()),
+            format_func=lambda k: f"{_resolve_clean_nik(emp_map[k], nama_val=emp_map[k].get('nama', ''), fallback_id=k)} - {emp_map[k].get('nama', k)}",
+            key="spv_prev_edit_emp",
+        )
+
+        # Kumpulkan tanggal yang sudah memiliki record pada karyawan terpilih
+        rec_dates = []
+        for r_eid, r_dstr, _ in _iter_record_entries(records_obj):
+            if r_eid == sel_eid and r_dstr not in rec_dates:
+                rec_dates.append(r_dstr)
+        rec_dates.sort()
+
+        if rec_dates:
+            sel_dstr = st.selectbox("Pilih Tanggal Record", rec_dates, key="spv_prev_edit_date")
+        else:
+            sel_dstr = st.text_input("Tanggal Record (YYYY-MM-DD)", value="", placeholder="Contoh: 2026-11-28", key="spv_prev_edit_date_txt").strip()
+
+        cur_pay = _lookup_existing_record(records_obj, sel_eid, sel_dstr) if sel_dstr else {}
+        cur_status = str(cur_pay.get("status") or "Hadir").strip()
+        opsi_st = ["Hadir", "Telat", "Sakit", "Izin", "Alpa", "Libur"]
+        idx_st = opsi_st.index(cur_status) if cur_status in opsi_st else 0
+
+        has_lbr, cur_jam_str, cur_reason = _get_overtime_info(cur_pay)
+        jam_opts = [
+            "16:00", "16:30", "17:00", "17:30", "18:00", "18:30",
+            "19:00", "19:30", "20:00", "21:00", "22:00", "23:00"
+        ]
+        parts_jam = [p.strip() for p in cur_jam_str.split("-") if p.strip()]
+        def_start = parts_jam[0] if len(parts_jam) >= 1 and parts_jam[0] in jam_opts else "18:30"
+        def_end = parts_jam[1] if len(parts_jam) >= 2 and parts_jam[1] in jam_opts else "22:00"
+
+        c_e1, c_e2 = st.columns(2)
+        with c_e1:
+            new_status = st.selectbox("Status Kehadiran", opsi_st, index=idx_st, key="spv_prev_new_status")
+            new_has_lembur = st.checkbox("Hitung Lembur (1x)", value=bool(has_lbr), key="spv_prev_new_lembur")
+        with c_e2:
+            new_jam_mulai = st.selectbox("Jam Mulai Lembur", jam_opts, index=jam_opts.index(def_start), key="spv_prev_new_start")
+            new_jam_selesai = st.selectbox("Jam Selesai Lembur", jam_opts, index=jam_opts.index(def_end), key="spv_prev_new_end")
+
+        new_ket = st.text_input(
+            "Keterangan / Alasan",
+            value=cur_reason if cur_reason else str(cur_pay.get("keterangan") or ""),
+            key="spv_prev_new_ket",
+        )
+
+        b_col1, b_col2 = st.columns(2)
+        with b_col1:
+            if st.button("?? Simpan Perubahan Preview", type="primary", use_container_width=True, key="spv_prev_save_btn"):
+                if not sel_dstr:
+                    st.error("Pilih atau isi tanggal record terlebih dahulu.")
+                else:
+                    updated_pay = dict(cur_pay)
+                    updated_pay.pop("_deleted", None)
+                    updated_pay["status"] = new_status
+                    if new_ket.strip():
+                        updated_pay["keterangan"] = new_ket.strip()
+                    if new_has_lembur:
+                        prev_lbr = updated_pay.get("lembur") if isinstance(updated_pay.get("lembur"), dict) else {}
+                        prev_lbr["start"] = new_jam_mulai
+                        prev_lbr["end"] = new_jam_selesai
+                        prev_lbr["reason"] = new_ket.strip() or prev_lbr.get("reason") or "Koreksi Supervisor"
+                        updated_pay["lembur"] = prev_lbr
+                    else:
+                        updated_pay["lembur"] = None
+
+                    ok_up, _, _ = safe_db_call(save_attendance_record, spv_uid, period_key, sel_eid, sel_dstr, updated_pay)
+                    if not ok_up:
+                        queue_sync_op("attendance", {
+                            "spv_uid": spv_uid,
+                            "period_key": period_key,
+                            "emp_id": sel_eid,
+                            "date_str": sel_dstr,
+                            "data": updated_pay,
+                        })
+                    st.success(f"Data tanggal {sel_dstr} berhasil diperbarui.")
+                    st.rerun()
+
+        with b_col2:
+            if st.button("??? Hapus Record Tanggal Ini", use_container_width=True, key="spv_prev_del_btn"):
+                if not sel_dstr:
+                    st.error("Pilih tanggal record yang ingin dihapus.")
+                else:
+                    del_fn = globals().get("delete_attendance_record")
+                    if callable(del_fn):
+                        ok_del, _, _ = safe_db_call(del_fn, spv_uid, period_key, sel_eid, sel_dstr)
+                        if not ok_del:
+                            tombstone = {"_deleted": True, "status": None, "lembur": None}
+                            queue_sync_op("attendance", {
+                                "spv_uid": spv_uid,
+                                "period_key": period_key,
+                                "emp_id": sel_eid,
+                                "date_str": sel_dstr,
+                                "data": tombstone,
+                            })
+                    else:
+                        tombstone = {"_deleted": True, "status": None, "lembur": None}
+                        ok_del, _, _ = safe_db_call(save_attendance_record, spv_uid, period_key, sel_eid, sel_dstr, tombstone)
+                        if not ok_del:
+                            queue_sync_op("attendance", {
+                                "spv_uid": spv_uid,
+                                "period_key": period_key,
+                                "emp_id": sel_eid,
+                                "date_str": sel_dstr,
+                                "data": tombstone,
+                            })
+                    st.warning(f"Record tanggal {sel_dstr} dihapus dari preview.")
+                    st.rerun()
+
+def render_spv_approval_preview(employees_list, records_obj, approvals_dict, allow_edit: bool = True):
     import pandas as _pd
     st.markdown("#### Preview Data Tim, Kehadiran & Lembur Sebelum Approve")
-    st.caption("Aturan lembur dihitung **per kali** (1 kali lembur = 1 pada form tunjangan). Periksa data di bawah sebelum menyetujui.")
+    st.caption("Aturan lembur dihitung **per kali** (1 kali lembur = 1 pada form tunjangan). Anda bisa mengedit atau menghapus data yang salah sebelum menyetujui.")
 
     tab_prev_hadir, tab_prev_lembur, tab_prev_tim = st.tabs([
         "Preview Kehadiran",
@@ -556,7 +695,11 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
         tim_rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
         df_tim = _pd.DataFrame(tim_rows)
         st.dataframe(df_tim, use_container_width=True, hide_index=True)
+
+    if allow_edit:
+        _render_spv_preview_editor(employees_list, records_obj)
 # === END_EQUISPARTA_SPV_PREVIEW_BLOCK ===
+
 
 
 
@@ -714,6 +857,9 @@ if role == "Sales Coordinator":
                     st.rerun()
 
     # Fitur kalender libur dinonaktifkan pada akun Sales Coordinator
+
+    render_spv_approval_preview(employees, all_records, approvals_map, allow_edit=False)
+
 
 
 
