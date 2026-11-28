@@ -403,6 +403,7 @@ else:
     with tab_approve:
         st.subheader("Review & Approval Form Tunjangan")
 
+        render_spv_approval_preview(employees, all_records, approvals_map)
         with st.expander("⚡ APPROVE SEMUA TIM SEKALIGUS", expanded=False):
             st.warning(f"Konfirmasi: Anda akan menyetujui seluruh **{len(employees)} anggota tim** pada periode **{period_key}** dan membubuhkan tanda tangan digital **{spv_profile.get('nama')}**.")
             note_all = st.text_input("Catatan Konfirmasi Approval Massal (Opsional)", key="note_all")
