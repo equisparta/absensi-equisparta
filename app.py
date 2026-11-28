@@ -106,12 +106,12 @@ ACCOUNTS = {
 }
 
 if not st.session_state.logged_in:
-    st.title("?? Monitoring Absensi & Tunjangan")
+    st.title("Monitoring Absensi & Tunjangan")
     st.caption("Masuk menggunakan akun Supervisor atau Sales Coordinator")
 
-    with st.expander("?? Info Akun Tim (Klik untuk lihat)", expanded=True):
-        st.markdown("- **Supervisor:** User `SPV-PLG-01` | Pass `Equisparta2026`")
-        st.markdown("- **Sales Coordinator:** User `SC-PLG-01` | Pass `ScEquisparta2026`")
+    with st.expander("Info Akun Tim (Klik untuk lihat)", expanded=True):
+        st.markdown("- **Supervisor:** User `SPV-PLG-01` | Pass `(diatur di Secrets)`")
+        st.markdown("- **Sales Coordinator:** User `SC-PLG-01` | Pass `Sc(diatur di Secrets)`")
 
     user_id = st.text_input("Username / Kode Akun", value="SC-PLG-01").strip().upper()
     password = st.text_input("Password", type="password", placeholder="Masukkan password akun")
