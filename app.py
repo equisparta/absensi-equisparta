@@ -396,8 +396,8 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
 
     W = sum(c[1] for c in cols) + 80
     banner_h = 132
-    hdr_h = 70
-    row_h = 88
+    hdr_h = 82
+    row_h = 108
     top_pad = 158
     bot_pad = 60
     H = max(440, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
@@ -415,15 +415,15 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     img = _Image.new("RGB", (W, H), bg_ivory)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(40, bold=True)
-    f_sub = _load_wismilak_font(23, bold=False)
-    f_hdr = _load_wismilak_font(25, bold=True)
-    f_text = _load_wismilak_font(24, bold=False)
-    f_text_b = _load_wismilak_font(24, bold=True)
+    f_title = _load_wismilak_font(44, bold=True)
+    f_sub = _load_wismilak_font(25, bold=False)
+    f_hdr = _load_wismilak_font(27, bold=True)
+    f_text = _load_wismilak_font(28, bold=False)
+    f_text_b = _load_wismilak_font(28, bold=True)
     # Font angka 44 pt (> 2x dari 21 pt)
     f_num = _load_wismilak_font(44, bold=False)
     f_num_b = _load_wismilak_font(44, bold=True)
-    f_foot = _load_wismilak_font(20, bold=False)
+    f_foot = _load_wismilak_font(23, bold=False)
 
     today_str = _dt.date.today().strftime("%d %b %Y")
     draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
@@ -462,10 +462,10 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
             is_num_col = c_idx in (2, 3, 4, 5, 6, 7, 8)
             if is_num_col:
                 fnt = f_num_b if c_idx == 8 else f_num
-                y_off = 17
+                y_off = 25
             else:
                 fnt = f_text_b if c_idx in (0, 1) else f_text
-                y_off = 29
+                y_off = 34
             col = ink_dark
             if c_idx == 0:
                 col = burgundy_dark
