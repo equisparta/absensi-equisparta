@@ -172,6 +172,8 @@ def build_sim_excel(emp, spv, cutoff_dates, emp_records, holidays, is_approved, 
     sick_images = []
     for idx, item in enumerate(rows_tunjangan):
         row = 11 + idx
+        if row > 11:
+            copy_row_style(ws_tunj, 11, row, max_col=7)
         ws_tunj.cell(row, 1).value = item["tanggal"]
         ws_tunj.cell(row, 2).value = item["bulan"]
 
