@@ -238,6 +238,29 @@ TEAM_ORDER_REF = [
     ("72201039", "Devan Yorlandha"),
 ]
 
+_REF_NIK_BY_NAME = {nm.strip().lower(): nik.strip() for nik, nm in TEAM_ORDER_REF}
+
+def _resolve_clean_nik(raw_dict: dict, nama_val: str = "", fallback_id: str = "") -> str:
+    d = raw_dict if isinstance(raw_dict, dict) else {}
+    for k in (
+        "nik", "NIK", "nik_karyawan", "nik_pegawai", "no_nik",
+        "nomor_nik", "nomor_induk", "nip", "NIP", "kode_karyawan", "id_karyawan"
+    ):
+        val = d.get(k)
+        if val is not None:
+            s = str(val).strip()
+            if s and "_Equisparta" not in s and not s.startswith("SPV-"):
+                return s
+
+    nama_clean = str(nama_val or d.get("nama") or d.get("Nama") or d.get("name") or "").strip().lower()
+    if nama_clean in _REF_NIK_BY_NAME:
+        return _REF_NIK_BY_NAME[nama_clean]
+
+    fb = str(fallback_id or d.get("doc_id") or d.get("id") or "").strip()
+    if "_PEG" in fb:
+        return fb.split("_PEG", 1)[-1].strip()
+    return fb
+
 def _spv_order_key(nik_val, nama_val):
     nik_s = str(nik_val or "").strip()
     nama_s = str(nama_val or "").strip().lower()
@@ -297,8 +320,8 @@ def _build_attendance_preview_df(employees_list, records_obj):
     emp_meta = {}
     for e in (employees_list or []):
         eid = str(e.get("doc_id") or e.get("id") or "").strip()
-        nik = str(e.get("nik") or e.get("NIK") or e.get("id_karyawan") or eid).strip()
         nama = str(e.get("nama") or e.get("Nama") or e.get("name") or "").strip()
+        nik = _resolve_clean_nik(e, nama_val=nama, fallback_id=eid)
         key = eid or nik or nama
         if not key:
             continue
@@ -315,13 +338,11 @@ def _build_attendance_preview_df(employees_list, records_obj):
             "last_status": "-",
         }
 
-    # Pastikan semua anggota tim referensi tetap muncul walau belum ada di employees_list
     for nik_ref, nama_ref in TEAM_ORDER_REF:
         found = False
         for m in emp_meta.values():
             if m["nik"] == nik_ref or m["nama"].lower() == nama_ref.lower():
-                if not m["nik"]:
-                    m["nik"] = nik_ref
+                m["nik"] = nik_ref
                 if not m["nama"]:
                     m["nama"] = nama_ref
                 found = True
@@ -348,8 +369,8 @@ def _build_attendance_preview_df(employees_list, records_obj):
                 target_key = k
                 break
         if target_key is None:
-            nik_p = str(pay.get("nik") or pay.get("NIK") or eid).strip()
             nama_p = str(pay.get("nama") or pay.get("Nama") or eid).strip()
+            nik_p = _resolve_clean_nik(pay, nama_val=nama_p, fallback_id=eid)
             target_key = eid or nik_p
             emp_meta[target_key] = {
                 "eid": eid,
@@ -405,8 +426,8 @@ def _extract_overtime_from_records(employees_list, records_obj):
     emp_lookup = {}
     for e in (employees_list or []):
         eid = str(e.get("doc_id") or e.get("id") or "").strip()
-        nik = str(e.get("nik") or e.get("NIK") or e.get("id_karyawan") or eid).strip()
         nama = str(e.get("nama") or e.get("Nama") or e.get("name") or "").strip()
+        nik = _resolve_clean_nik(e, nama_val=nama, fallback_id=eid)
         if eid:
             emp_lookup[eid] = (nik, nama)
         if nik:
@@ -430,7 +451,8 @@ def _extract_overtime_from_records(employees_list, records_obj):
         if not is_lembur:
             continue
 
-        nik, nama = emp_lookup.get(eid, (str(pay.get("nik") or eid), str(pay.get("nama") or eid)))
+        nama_raw = str(pay.get("nama") or pay.get("Nama") or eid).strip()
+        nik, nama = emp_lookup.get(eid, (_resolve_clean_nik(pay, nama_val=nama_raw, fallback_id=eid), nama_raw))
         if not nama:
             nama = eid
         nominal_val = pay.get("nominal_lembur") or pay.get("tunjangan_lembur") or pay.get("nominal") or pay.get("amount") or "-"
@@ -496,9 +518,9 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
         tim_rows = []
         if employees_list:
             for e in employees_list:
-                eid = str(e.get("doc_id") or e.get("id") or "")
-                nik = str(e.get("nik") or e.get("NIK") or e.get("id_karyawan") or eid).strip()
+                eid = str(e.get("doc_id") or e.get("id") or "").strip()
                 nama = str(e.get("nama") or e.get("Nama") or e.get("name") or "").strip()
+                nik = _resolve_clean_nik(e, nama_val=nama, fallback_id=eid)
                 is_app = bool((approvals_dict or {}).get(eid, {}).get("approved", False))
                 tim_rows.append({
                     "NIK": nik,
@@ -517,6 +539,7 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict):
         df_tim = _pd.DataFrame(tim_rows)
         st.dataframe(df_tim, use_container_width=True, hide_index=True)
 # === END_EQUISPARTA_SPV_PREVIEW_BLOCK ===
+
 
 
 
