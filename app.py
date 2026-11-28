@@ -253,10 +253,10 @@ def _extract_peg_or_sos(text_val: str) -> str:
     return ""
 
 def _resolve_clean_nik(raw_dict: dict, nama_val: str = "", fallback_id: str = "") -> str:
+    import re as _re
     d = raw_dict if isinstance(raw_dict, dict) else {}
     fb = str(fallback_id or d.get("doc_id") or d.get("id") or "").strip()
 
-    # 1. Cari nomor pegawai yang mengandung PEG atau SOS pada field maupun doc_id/id
     candidate_keys = (
         "no_pegawai", "nomor_pegawai", "nik_pegawai", "kode_pegawai",
         "no_induk", "nomor_induk", "nip", "NIP", "nik", "NIK",
@@ -265,31 +265,23 @@ def _resolve_clean_nik(raw_dict: dict, nama_val: str = "", fallback_id: str = ""
     for k in candidate_keys:
         val = d.get(k)
         if val is not None:
-            peg_sos = _extract_peg_or_sos(str(val))
-            if peg_sos:
-                return peg_sos
+            m = _re.search(r"((?:PEG|SOS)[A-Za-z0-9_-]+)", str(val).strip(), flags=_re.IGNORECASE)
+            if m:
+                return m.group(1).strip()
 
-    peg_sos_fb = _extract_peg_or_sos(fb)
-    if peg_sos_fb:
-        return peg_sos_fb
+    m_fb = _re.search(r"((?:PEG|SOS)[A-Za-z0-9_-]+)", fb, flags=_re.IGNORECASE)
+    if m_fb:
+        return m_fb.group(1).strip()
 
-    # 2. Jika tidak ada PEG/SOS, ambil field non-ID-sales yang bersih tanpa prefix workspace
     for k in (
         "no_pegawai", "nomor_pegawai", "nik_pegawai", "kode_pegawai",
-        "no_induk", "nomor_induk", "nip", "NIP", "nik_karyawan", "kode_karyawan"
+        "no_induk", "nomor_induk", "nip", "NIP", "nik_karyawan", "kode_karyawan",
+        "nik", "NIK", "id_karyawan", "id", "doc_id"
     ):
         val = d.get(k)
         if val is not None:
             s = str(val).strip()
             if s and "_Equisparta" not in s and not s.startswith("SPV-"):
-                return s
-
-    # 3. Fallback ke nik/id jika bukan nomor ID sales 8 digit
-    for k in ("nik", "NIK", "id_karyawan"):
-        val = d.get(k)
-        if val is not None:
-            s = str(val).strip()
-            if s and "_Equisparta" not in s and not s.startswith("SPV-") and not re.fullmatch(r"\d{8}", s):
                 return s
 
     if "_PEG" in fb:
