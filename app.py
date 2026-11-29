@@ -201,6 +201,111 @@ def _render_wismilak_header(title: str = "EQUISPARTA | REKAP ABSENSI & TUNJANGAN
     )
 # === END_EQUISPARTA_WISMILAK_APP_THEME ===
 
+# === EQUISPARTA_MOBILE_PREVIEW_THEME ===
+def _apply_mobile_friendly_preview_css():
+    st.markdown(
+        """
+        <style>
+        @media (max-width: 768px) {
+            .block-container {
+                padding-top: 1.1rem !important;
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+                padding-bottom: 2.5rem !important;
+            }
+            .eq-hero-banner {
+                padding: 15px 16px !important;
+                border-radius: 14px !important;
+                margin-bottom: 12px !important;
+            }
+            .eq-hero-title {
+                font-size: 1.15rem !important;
+                line-height: 1.25 !important;
+            }
+            .eq-hero-sub {
+                font-size: 0.8rem !important;
+                line-height: 1.35 !important;
+            }
+            .eq-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 10px !important;
+            }
+            .eq-kpi-card {
+                padding: 12px 12px !important;
+                border-radius: 12px !important;
+            }
+            .eq-kpi-label {
+                font-size: 0.68rem !important;
+            }
+            .eq-kpi-value {
+                font-size: 1.35rem !important;
+            }
+            [data-testid="stDataFrame"], .stDataFrame,
+            [data-testid="stDataFrame"] > div,
+            [data-testid="stDataFrame"] table {
+                font-size: 0.92rem !important;
+            }
+            .stButton > button, .stDownloadButton > button {
+                width: 100% !important;
+                min-height: 46px !important;
+                font-size: 0.92rem !important;
+            }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+def _render_mobile_absensi_preview(rows_data=None, extra_locals=None):
+    _apply_mobile_friendly_preview_css()
+    raw_rows = rows_data if rows_data else _collect_dashboard_rekap_rows(extra_locals=extra_locals)
+    if not raw_rows:
+        raw_rows = _default_rekap_tim_rows()
+
+    cards_html = []
+    for r in raw_rows:
+        if not isinstance(r, (list, tuple)) or len(r) < 9:
+            continue
+        nik, nama, hadir, lembur, sakit, izin, alpha, libur, total = r[:9]
+        upd = r[9] if len(r) > 9 else "-"
+        cards_html.append(
+            f"""
+            <div style="background:#FFFFFF;border:1px solid #D6CEC0;border-left:5px solid #A81626;border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:0 4px 10px rgba(20,22,26,0.05);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                    <span style="font-weight:800;font-size:1rem;color:#14161A;">{nama}</span>
+                    <span style="font-weight:700;font-size:0.78rem;color:#580C14;background:#F7F4EE;border:1px solid #C5983E;padding:2px 8px;border-radius:999px;">{nik}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:8px 0;">
+                    <div style="background:#F7F4EE;border-radius:8px;padding:6px 4px;">
+                        <div style="font-size:0.68rem;color:#555C68;font-weight:700;">HADIR</div>
+                        <div style="font-size:1.35rem;font-weight:800;color:#146E3C;">{hadir}</div>
+                    </div>
+                    <div style="background:#F7F4EE;border-radius:8px;padding:6px 4px;">
+                        <div style="font-size:0.68rem;color:#555C68;font-weight:700;">LEMBUR</div>
+                        <div style="font-size:1.35rem;font-weight:800;color:#8C5A0A;">{lembur}</div>
+                    </div>
+                    <div style="background:#F7F4EE;border-radius:8px;padding:6px 4px;">
+                        <div style="font-size:0.68rem;color:#555C68;font-weight:700;">SAKIT/IZIN</div>
+                        <div style="font-size:1.35rem;font-weight:800;color:#A81626;">{int(sakit or 0) + int(izin or 0)}</div>
+                    </div>
+                    <div style="background:#F7F4EE;border-radius:8px;padding:6px 4px;">
+                        <div style="font-size:0.68rem;color:#555C68;font-weight:700;">TOTAL</div>
+                        <div style="font-size:1.35rem;font-weight:800;color:#580C14;">{total}</div>
+                    </div>
+                </div>
+                <div style="font-size:0.75rem;color:#555C68;">Update: <b>{upd}</b> (Alpha: {alpha}, Libur: {libur})</div>
+            </div>
+            """
+        )
+
+    if cards_html:
+        st.markdown(
+            "<div class='eq-mobile-absen-list'>" + "".join(cards_html) + "</div>",
+            unsafe_allow_html=True,
+        )
+# === END_EQUISPARTA_MOBILE_PREVIEW_THEME ===
+
+
 
 # === EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
 def _load_wismilak_font(size: int, bold: bool = False):
