@@ -189,7 +189,7 @@ def _apply_wismilak_ui_theme():
         unsafe_allow_html=True,
     )
 
-def _render_wismilak_header(title: str = "EQUISPARTA  ?  REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Tema Editorial Wismilak  ?  Monitoring Kehadiran, Lembur & Status Tim"):
+def _render_wismilak_header(title: str = "EQUISPARTA | REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Tema Editorial Wismilak | Monitoring Kehadiran, Lembur & Status Tim"):
     _apply_wismilak_ui_theme()
     st.markdown(f"""
         <div class="eq-hero-banner">
@@ -624,7 +624,7 @@ def _render_kegiatan_sc_input(label: str = "Kegiatan Lembur (Maks. 10 kata / 70 
     words_list = [w for w in str(raw_val or "").strip().split() if w]
     if len(words_list) > 10:
         capped = _sanitize_kegiatan_10w_70c(raw_val, max_words=10, max_chars=70)
-        st.caption(f"?? Dibatasi otomatis ke 10 kata ({len(capped)}/70 huruf).")
+        st.caption(f"Dibatasi otomatis ke 10 kata ({len(capped)}/70 huruf).")
         return capped
     st.caption(f"Panjang: {len(raw_val)}/70 huruf | {len(words_list)}/10 kata")
     return _sanitize_kegiatan_10w_70c(raw_val, max_words=10, max_chars=70)
@@ -849,7 +849,7 @@ if missing_sakit_alerts:
 
 # === EQUISPARTA_SINGLE_EMP_UI ===
 def _render_single_employee_download_section(employees_list, spv_prof, c_dates, rec_obj, hol_map, app_map, p_key):
-    st.markdown("### ?? Download File 1 per 1 (Per Karyawan)")
+    st.markdown("### Download File 1 per 1 (Per Karyawan)")
     st.caption("Pilih satu karyawan untuk mengunduh filenya saja tanpa mengunduh seluruh paket ZIP.")
 
     if not employees_list:
@@ -892,7 +892,7 @@ def _render_single_employee_download_section(employees_list, spv_prof, c_dates, 
     if isinstance(payload_info, tuple) and len(payload_info) >= 3:
         f_bytes, f_name, f_mime = payload_info[0], payload_info[1], payload_info[2]
         st.download_button(
-            label=f"?? Download {f_name}",
+            label=f"Download {f_name}",
             data=f_bytes,
             file_name=f_name,
             mime=f_mime,
@@ -1200,7 +1200,7 @@ def _render_spv_preview_editor(employees_list, records_obj):
     if not employees_list:
         return
 
-    with st.expander("?? Edit atau Hapus Data Kehadiran / Lembur pada Preview", expanded=False):
+    with st.expander("Edit atau Hapus Data Kehadiran / Lembur pada Preview", expanded=False):
         emp_sorted = sorted(
             list(employees_list),
             key=lambda e: _spv_order_key(
