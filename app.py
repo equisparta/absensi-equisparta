@@ -539,7 +539,7 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     img.save(buf, format="PNG")
     return buf.getvalue()
 
-def _render_wismilak_png_download_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
+def _render_fast_wismilak_png_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
     resolved_rows = _collect_dashboard_rekap_rows(extra_locals=extra_locals)
     if rows_data and sum(int(r[8] or 0) for r in rows_data if isinstance(r, (list, tuple)) and len(r) > 8) > 0:
         resolved_rows = rows_data
@@ -552,6 +552,29 @@ def _render_wismilak_png_download_button(rows_data=None, file_name: str = "Rekap
         key=key,
     )
 # === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
+
+# === EQUISPARTA_LIGHTWEIGHT_CACHE ===
+@st.cache_data(show_spinner=False)
+def _cached_wismilak_png_bytes(rows_tuple, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Theme") -> bytes:
+    rows_list = [list(r) for r in (rows_tuple or ())]
+    return _render_wismilak_absensi_png(rows_list, title_text=title_text, subtitle_text=subtitle_text)
+
+def _render_fast_wismilak_png_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
+    raw_rows = rows_data if rows_data else _collect_dashboard_rekap_rows(extra_locals=extra_locals)
+    norm_tuple = tuple(
+        tuple(str(x) if x is not None else "" for x in (r[:10] if isinstance(r, (list, tuple)) else []))
+        for r in (raw_rows or [])
+    )
+    png_bytes = _cached_wismilak_png_bytes(norm_tuple)
+    st.download_button(
+        label=label,
+        data=png_bytes,
+        file_name=file_name,
+        mime="image/png",
+        key=key,
+    )
+# === END_EQUISPARTA_LIGHTWEIGHT_CACHE ===
+
 
 
 
@@ -1445,7 +1468,7 @@ if role == "Sales Coordinator":
 # === EQUISPARTA_SC_PNG_BUTTON_BLOCK ===
     try:
         _sc_rows = _collect_dashboard_rekap_rows(extra_locals=locals())
-        _render_wismilak_png_download_button(
+        _render_fast_wismilak_png_button(
             _sc_rows,
             file_name="Rekap_Absensi_Wismilak.png",
             label="Download Gambar PNG (Tema Wismilak)",
