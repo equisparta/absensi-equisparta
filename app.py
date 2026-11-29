@@ -20,6 +20,48 @@ from rules_engine import (
 )
 from generator import generate_single_employee_file, generate_zip_bundle
 
+# === EQUISPARTA_LOGIN_USERNAME_SELECTBOX ===
+def _get_login_username_options():
+    sc_user = "SC-PLG-01"
+    spv_user = None
+
+    # Coba deteksi credential/akun dari globals atau st.secrets jika tersedia
+    for _name in ("ACCOUNTS", "USERS", "AUTH_USERS", "LOGIN_ACCOUNTS", "CREDENTIALS"):
+        _obj = globals().get(_name)
+        if isinstance(_obj, dict) and _obj:
+            for _k, _v in _obj.items():
+                _k_str = str(_k).strip()
+                _role_str = str(_v.get("role", "") if isinstance(_v, dict) else "").lower()
+                if "sc" in _k_str.lower() or "coordinator" in _role_str:
+                    sc_user = _k_str
+                elif spv_user is None and _k_str != sc_user:
+                    spv_user = _k_str
+
+    try:
+        for _sec_key in ("auth", "accounts", "users", "credentials"):
+            if _sec_key in st.secrets and isinstance(st.secrets[_sec_key], dict):
+                for _k, _v in st.secrets[_sec_key].items():
+                    _k_str = str(_k).strip()
+                    _role_str = str(_v.get("role", "") if isinstance(_v, dict) else "").lower()
+                    if "sc" in _k_str.lower() or "coordinator" in _role_str:
+                        sc_user = _k_str
+                    elif spv_user is None and _k_str != sc_user:
+                        spv_user = _k_str
+    except Exception:
+        pass
+
+    if not spv_user:
+        spv_user = "SPV-PLG-01"
+
+    opts = []
+    if sc_user:
+        opts.append(sc_user)
+    if spv_user and spv_user not in opts:
+        opts.append(spv_user)
+    return opts[:2] if len(opts) >= 2 else ["SC-PLG-01", "SPV-PLG-01"]
+# === END_EQUISPARTA_LOGIN_USERNAME_SELECTBOX ===
+
+
 # === EQUISPARTA_WISMILAK_APP_THEME ===
 def _apply_wismilak_ui_theme():
     st.markdown(
@@ -685,7 +727,11 @@ if not st.session_state.logged_in:
         st.markdown("- **Supervisor:** User `SPV-PLG-01` | Pass `(diatur di Secrets)`")
         st.markdown("- **Sales Coordinator:** User `SC-PLG-01` | Pass `Sc(diatur di Secrets)`")
 
-    user_id = st.text_input("Username / Kode Akun", value="SC-PLG-01").strip().upper()
+    user_id = st.selectbox(
+        "Username",
+        options=_get_login_username_options(),
+        key="login_username_select",
+    )
     password = st.text_input("Password", type="password", placeholder="Masukkan password akun")
 
     if st.button("Masuk Aplikasi", type="primary", use_container_width=True):
