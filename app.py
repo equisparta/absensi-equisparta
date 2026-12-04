@@ -1081,13 +1081,13 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     text = (45, 39, 39)
     muted = (110, 100, 100)
 
-    widths = [230, 470, 155, 190, 145, 165, 145, 145, 175, 340]
+    widths = [150, 300, 100, 120, 90, 110, 90, 90, 110, 220]
     total_width = sum(widths)
-    margin = 65
-    header_h = 88
-    row_h = 76
-    top_h = 300
-    bottom_h = 95
+    margin = 40
+    header_h = 76
+    row_h = 66
+    top_h = 190
+    bottom_h = 75
     height = top_h + header_h + len(rows) * row_h + bottom_h
 
     img = Image.new("RGB", (total_width + margin * 2, height), white)
@@ -1096,24 +1096,24 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     try:
         font_path = r"C:\Windows\Fonts\arial.ttf"
         bold_path = r"C:\Windows\Fonts\arialbd.ttf"
-        title_font = ImageFont.truetype(bold_path, 58)
-        subtitle_font = ImageFont.truetype(font_path, 30)
-        header_font = ImageFont.truetype(bold_path, 25)
-        cell_font = ImageFont.truetype(font_path, 27)
-        name_font = ImageFont.truetype(bold_path, 28)
-        metric_font = ImageFont.truetype(bold_path, 35)
-        small_font = ImageFont.truetype(font_path, 22)
+        title_font = ImageFont.truetype(bold_path, 44)
+        subtitle_font = ImageFont.truetype(font_path, 25)
+        header_font = ImageFont.truetype(bold_path, 27)
+        cell_font = ImageFont.truetype(font_path, 31)
+        name_font = ImageFont.truetype(bold_path, 32)
+        metric_font = ImageFont.truetype(bold_path, 30)
+        small_font = ImageFont.truetype(font_path, 24)
     except Exception:
         title_font = ImageFont.load_default()
         subtitle_font = header_font = cell_font = name_font = title_font
         metric_font = small_font = title_font
 
     # Header utama
-    draw.rectangle((0, 0, img.width, 190), fill=burgundy_dark)
-    draw.rectangle((0, 184, img.width, 195), fill=gold)
-    draw.text((margin, 35), "REKAP ABSENSI & KEHADIRAN TIM",
+    draw.rectangle((0, 0, img.width, 130), fill=burgundy_dark)
+    draw.rectangle((0, 124, img.width, 134), fill=gold)
+    draw.text((margin, 22), "REKAP ABSENSI & KEHADIRAN TIM",
               font=title_font, fill=white)
-    draw.text((margin, 112), "EQUISPARTA  |  WISMILAK DISTRIBUTION",
+    draw.text((margin, 78), "EQUISPARTA  |  WISMILAK DISTRIBUTION",
               font=subtitle_font, fill=(239, 220, 190))
 
     if cutoff_dates:
@@ -1123,35 +1123,7 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     else:
         period_text = f"PERIODE: {period_key}"
 
-    draw.text((margin, 215), period_text, font=subtitle_font, fill=text)
-
-    # Kartu ringkasan
-    metrics = [
-        ("TOTAL KARYAWAN", len(rows)),
-        ("HADIR", pd.to_numeric(df["Hadir"], errors="coerce").fillna(0).sum()),
-        ("LEMBUR", pd.to_numeric(df["Lembur (Kali)"], errors="coerce").fillna(0).sum()),
-        ("SAKIT", pd.to_numeric(df["Sakit"], errors="coerce").fillna(0).sum()),
-        ("IZIN / ALPHA", (
-            pd.to_numeric(df["Izin/Cuti"], errors="coerce").fillna(0).sum()
-            + pd.to_numeric(df["Alpha"], errors="coerce").fillna(0).sum()
-        )),
-    ]
-
-    gap = 18
-    card_y1, card_y2 = 258, 370
-    card_w = (total_width - gap * 4) // 5
-
-    for i, (label, value) in enumerate(metrics):
-        x1 = margin + i * (card_w + gap)
-        x2 = x1 + card_w
-        draw.rounded_rectangle(
-            (x1, card_y1, x2, card_y2), radius=15,
-            fill=light, outline=line, width=2
-        )
-        draw.text((x1 + 18, card_y1 + 16), str(label),
-                  font=small_font, fill=muted)
-        draw.text((x1 + 18, card_y1 + 52), f"{int(value):,}",
-                  font=metric_font, fill=burgundy)
+    draw.text((margin, 148), period_text, font=subtitle_font, fill=text)
 
     # Tabel
     table_y = top_h
@@ -1196,7 +1168,7 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
                       font=fnt, fill=text, anchor=anchor)
             x += w
 
-    footer_y = table_y + header_h + len(rows) * row_h + 28
+    footer_y = table_y + header_h + len(rows) * row_h + 20
     draw.text(
         (margin, footer_y),
         f"EQUISPARTA  |  AREA SALES SUPERVISOR EDITION  |  {period_key}",
