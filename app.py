@@ -191,14 +191,52 @@ def _apply_wismilak_ui_theme():
 
 def _render_wismilak_header(title: str = "EQUISPARTA | REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Tema Editorial Wismilak | Monitoring Kehadiran, Lembur & Status Tim"):
     _apply_wismilak_ui_theme()
+
+    logo_path = Path(__file__).resolve().parent / "logo_equisparta.png"
+    logo_html = ""
+
+    if logo_path.exists():
+        with open(logo_path, "rb") as logo_file:
+            logo_b64 = base64.b64encode(logo_file.read()).decode("utf-8")
+        logo_html = (
+            f'<img src="data:image/png;base64,{logo_b64}" '
+            'class="eq-hero-logo" alt="EQUISPARTA">'
+        )
+
     st.markdown(f"""
+        <style>
+        .eq-hero-content {{
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }}
+        .eq-hero-logo {{
+            width: 110px;
+            max-height: 75px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }}
+        .eq-hero-text {{
+            min-width: 0;
+        }}
+        @media (max-width: 768px) {{
+            .eq-hero-content {{ gap: 12px; }}
+            .eq-hero-logo {{ width: 72px; max-height: 58px; }}
+        }}
+        </style>
         <div class="eq-hero-banner">
-            <div class="eq-hero-title">{title}</div>
-            <div class="eq-hero-sub">{subtitle}</div>
+            <div class="eq-hero-content">
+                {logo_html}
+                <div class="eq-hero-text">
+                    <div class="eq-hero-title">{title}</div>
+                    <div class="eq-hero-sub">{subtitle}</div>
+                </div>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
 # === END_EQUISPARTA_WISMILAK_APP_THEME ===
 
 # === EQUISPARTA_MOBILE_PREVIEW_THEME ===
@@ -2133,3 +2171,32 @@ else:
         if holidays:
             for h_iso, h_ket in sorted(holidays.items()):
                 st.write(f"• `{h_iso}` : **{h_ket}**")
+
+# === EQUISPARTA_BRANDED_FOOTER ===
+st.markdown("""
+<style>
+.eq-branded-footer {
+    text-align: center;
+    padding: 28px 10px 14px 10px;
+    margin-top: 45px;
+    border-top: 1px solid rgba(120, 100, 75, 0.20);
+}
+.eq-branded-footer .crafted {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #580C14;
+    margin-bottom: 7px;
+}
+.eq-branded-footer .copyright {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    color: #81796F;
+}
+</style>
+<div class="eq-branded-footer">
+    <div class="crafted">CRAFTED BY EKKY SYAHRUDDIN</div>
+    <div class="copyright">© 2026 EQUISPARTA. All Rights Reserved.</div>
+</div>
+""", unsafe_allow_html=True)
+# === END_EQUISPARTA_BRANDED_FOOTER ===
