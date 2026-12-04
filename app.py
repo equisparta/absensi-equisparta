@@ -485,253 +485,11 @@ def _collect_dashboard_rekap_rows(extra_locals=None):
     rows_out.sort(key=lambda x: str(x[1]).lower())
     return rows_out
 
-def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Theme") -> bytes:
-    import io as _io
-    import datetime as _dt
-    from PIL import Image as _Image, ImageDraw as _ImageDraw
 
-    norm_rows = []
-    if rows_data is not None:
-        if hasattr(rows_data, "to_dict"):
-            source_rows = rows_data.to_dict(orient="records")
-        else:
-            source_rows = rows_data
-
-        for item in source_rows:
-            if isinstance(item, dict):
-                norm_rows.append([
-                    item.get("NIK", item.get("nik", "-")),
-                    item.get("Nama", item.get("nama", "")),
-                    item.get("Hadir", item.get("hadir", 0)),
-                    item.get("Lembur (Kali)", item.get("lembur", 0)),
-                    item.get("Sakit", item.get("sakit", 0)),
-                    item.get("Izin/Cuti", item.get("izin", 0)),
-                    item.get("Alpha", item.get("alpha", 0)),
-                    item.get("Libur", item.get("libur", 0)),
-                    item.get("Total Hari", item.get("total_hari", 0)),
-                    item.get("Update Terakhir", item.get("update_terakhir", "-")),
-                ])
-            elif isinstance(item, (list, tuple)):
-                norm_rows.append(list(item[:10]) + [""] * max(0, 10 - len(item)))
-
-    if not norm_rows or sum(int(float(r[8] or 0)) for r in norm_rows) == 0:
-        norm_rows = _default_rekap_tim_rows()
-
-    # Landscape lebar dengan 9 kolom utama agar angka lebih lega.
-    cols = [
-        ("NIK", 220),
-        ("NAMA KARYAWAN", 600),
-        ("HADIR", 170),
-        ("LEMBUR", 170),
-        ("SAKIT", 170),
-        ("IZIN", 170),
-        ("ALPHA", 170),
-        ("LIBUR", 170),
-        ("TOTAL", 190),
-    ]
-
-    W = sum(c[1] for c in cols) + 80
-    banner_h = 155
-    summary_top = 190
-    summary_h = 125
-    table_top = 355
-    hdr_h = 76
-    row_h = 105
-    bot_pad = 75
-    H = table_top + hdr_h + len(norm_rows) * row_h + bot_pad
-
-    bg = (247, 244, 238)
-    white = (255, 255, 255)
-    burgundy = (88, 12, 20)
-    red = (168, 22, 38)
-    gold = (197, 152, 62)
-    ink = (25, 27, 31)
-    muted = (95, 95, 100)
-    border = (220, 213, 203)
-
-    img = _Image.new("RGB", (W, H), bg)
-    draw = _ImageDraw.Draw(img)
-
-    f_title = _load_wismilak_font(52, bold=True)
-    f_sub = _load_wismilak_font(27)
-    f_card_label = _load_wismilak_font(23, bold=True)
-    f_card_num = _load_wismilak_font(43, bold=True)
-    f_hdr = _load_wismilak_font(25, bold=True)
-    f_text = _load_wismilak_font(31)
-    f_text_b = _load_wismilak_font(32, bold=True)
-    f_num = _load_wismilak_font(43)
-    f_num_b = _load_wismilak_font(47, bold=True)
-    f_foot = _load_wismilak_font(22)
-
-    def as_int(value):
-        try:
-            return int(float(value or 0))
-        except Exception:
-            return 0
-
-    totals = {
-        "HADIR": sum(as_int(r[2]) for r in norm_rows),
-        "LEMBUR": sum(as_int(r[3]) for r in norm_rows),
-        "SAKIT": sum(as_int(r[4]) for r in norm_rows),
-        "IZIN": sum(as_int(r[5]) for r in norm_rows),
-        "ALPHA": sum(as_int(r[6]) for r in norm_rows),
-    }
-
-    today_str = _dt.date.today().strftime("%d %B %Y")
-    draw.rectangle([0, 0, W, banner_h], fill=burgundy)
-    draw.rectangle([0, banner_h - 7, W, banner_h], fill=gold)
-    draw.text((42, 24), title_text, fill=white, font=f_title)
-    draw.text(
-        (45, 95),
-        f"{subtitle_text}  |  Dicetak: {today_str}  |  Personel: {len(norm_rows)}",
-        fill=(238, 214, 158),
-        font=f_sub
-    )
-
-    # Kartu ringkasan angka utama.
-    card_gap = 18
-    card_w = (W - 80 - card_gap * 4) // 5
-    card_items = [
-        ("TOTAL HADIR", totals["HADIR"], (30, 115, 65)),
-        ("TOTAL LEMBUR", totals["LEMBUR"], (140, 100, 20)),
-        ("TOTAL SAKIT", totals["SAKIT"], red),
-        ("TOTAL IZIN", totals["IZIN"], (65, 95, 155)),
-        ("TOTAL ALPHA", totals["ALPHA"], burgundy),
-    ]
-
-    for i, (label, value, color) in enumerate(card_items):
-        x = 40 + i * (card_w + card_gap)
-        draw.rounded_rectangle(
-            [x, summary_top, x + card_w, summary_top + summary_h],
-            radius=15, fill=white, outline=border, width=2
-        )
-        draw.text((x + 22, summary_top + 18), label, fill=muted, font=f_card_label)
-        draw.text((x + 22, summary_top + 55), str(value), fill=color, font=f_card_num)
-
-    tx0, ty0 = 40, table_top
-    tx1 = W - 40
-    draw.rounded_rectangle(
-        [tx0, ty0, tx1, H - 45],
-        radius=12, fill=white, outline=border, width=2
-    )
-    draw.rounded_rectangle(
-        [tx0, ty0, tx1, ty0 + hdr_h],
-        radius=10, fill=red
-    )
-    draw.rectangle(
-        [tx0, ty0 + hdr_h - 10, tx1, ty0 + hdr_h],
-        fill=red
-    )
-    draw.line(
-        [(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)],
-        fill=gold, width=4
-    )
-
-    def draw_centered(text, x0, y0, x1, y1, font, fill):
-        box = draw.textbbox((0, 0), text, font=font)
-        tw = box[2] - box[0]
-        th = box[3] - box[1]
-        draw.text(
-            (x0 + (x1 - x0 - tw) / 2, y0 + (y1 - y0 - th) / 2 - box[1]),
-            text, font=font, fill=fill
-        )
-
-    x = tx0
-    for label, width in cols:
-        draw_centered(label, x + 5, ty0, x + width - 5, ty0 + hdr_h, f_hdr, white)
-        if x > tx0:
-            draw.line([(x, ty0), (x, H - 45)], fill=border, width=1)
-        x += width
-
-    y = ty0 + hdr_h
-    for idx, r in enumerate(norm_rows):
-        row_fill = white if idx % 2 == 0 else (250, 247, 242)
-        draw.rectangle([tx0 + 1, y, tx1 - 1, y + row_h], fill=row_fill)
-        draw.line([(tx0 + 1, y + row_h), (tx1 - 1, y + row_h)], fill=border, width=1)
-
-        values = [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]]
-        x = tx0
-
-        for ci, ((_, width), value) in enumerate(zip(cols, values)):
-            txt = str(value if value is not None else "-").strip()
-            font = f_text
-            color = ink
-
-            if ci == 0:
-                font, color = f_text_b, burgundy
-            elif ci == 1:
-                font, color = f_text_b, ink
-                max_width = width - 32
-                while txt and draw.textbbox((0, 0), txt, font=font)[2] > max_width:
-                    txt = txt[:-2] + "?" if len(txt) > 2 else txt[:1]
-            else:
-                font = f_num_b if ci == 8 else f_num
-                if ci == 2:
-                    color = (25, 120, 65)
-                elif ci == 3:
-                    color = (140, 100, 20)
-                elif ci in (4, 5, 6):
-                    color = red if as_int(value) > 0 else ink
-                elif ci == 8:
-                    color = burgundy
-
-            if ci >= 2:
-                draw_centered(txt, x + 4, y, x + width - 4, y + row_h, font, color)
-            else:
-                box = draw.textbbox((0, 0), txt, font=font)
-                th = box[3] - box[1]
-                draw.text(
-                    (x + 16, y + (row_h - th) / 2 - box[1]),
-                    txt, font=font, fill=color
-                )
-            x += width
-
-        y += row_h
-
-    draw.text(
-        (40, H - 31),
-        "EQUISPARTA  |  AREA SALES SUPERVISOR EDITION  |  REKAP ABSENSI",
-        fill=muted, font=f_foot
-    )
-
-    buf = _io.BytesIO()
-    img.save(buf, format="PNG", optimize=True)
-    return buf.getvalue()
-
-def _render_fast_wismilak_png_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
-    resolved_rows = _collect_dashboard_rekap_rows(extra_locals=extra_locals)
-    if rows_data and sum(int(r[8] or 0) for r in rows_data if isinstance(r, (list, tuple)) and len(r) > 8) > 0:
-        resolved_rows = rows_data
-    png_bytes = _render_wismilak_absensi_png(resolved_rows)
-    st.download_button(
-        label=label,
-        data=png_bytes,
-        file_name=file_name,
-        mime="image/png",
-        key=key,
-    )
 # === END_EQUISPARTA_WISMILAK_PNG_DOWNLOAD ===
 
 # === EQUISPARTA_LIGHTWEIGHT_CACHE ===
-@st.cache_data(show_spinner=False)
-def _cached_wismilak_png_bytes(rows_tuple, title_text: str = "REKAP ABSENSI & KEHADIRAN TIM", subtitle_text: str = "Wismilak Theme") -> bytes:
-    rows_list = [list(r) for r in (rows_tuple or ())]
-    return _render_wismilak_absensi_png(rows_list, title_text=title_text, subtitle_text=subtitle_text)
 
-def _render_fast_wismilak_png_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
-    raw_rows = rows_data if rows_data else _collect_dashboard_rekap_rows(extra_locals=extra_locals)
-    norm_tuple = tuple(
-        tuple(str(x) if x is not None else "" for x in (r[:10] if isinstance(r, (list, tuple)) else []))
-        for r in (raw_rows or [])
-    )
-    png_bytes = _cached_wismilak_png_bytes(norm_tuple)
-    st.download_button(
-        label=label,
-        data=png_bytes,
-        file_name=file_name,
-        mime="image/png",
-        key=key,
-    )
 # === END_EQUISPARTA_LIGHTWEIGHT_CACHE ===
 
 
@@ -1295,6 +1053,161 @@ def _build_attendance_preview_df(employees_list, records_obj):
     rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
     return _pd.DataFrame(rows)
 
+
+def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
+    import io
+    import pandas as pd
+    from PIL import Image, ImageDraw, ImageFont
+
+    df = df_hadir.copy() if df_hadir is not None else pd.DataFrame()
+    columns = [
+        "NIK", "Nama", "Hadir", "Lembur (Kali)", "Sakit",
+        "Izin/Cuti", "Alpha", "Libur", "Total Hari", "Update Terakhir"
+    ]
+
+    for col in columns:
+        if col not in df.columns:
+            df[col] = "-" if col in ("NIK", "Nama", "Update Terakhir") else 0
+
+    df = df[columns].fillna("-")
+    rows = df.to_dict(orient="records")
+
+    burgundy = (105, 12, 35)
+    burgundy_dark = (65, 8, 25)
+    gold = (218, 177, 91)
+    white = (255, 255, 255)
+    light = (250, 246, 240)
+    line = (220, 211, 199)
+    text = (45, 39, 39)
+    muted = (110, 100, 100)
+
+    widths = [230, 470, 155, 190, 145, 165, 145, 145, 175, 340]
+    total_width = sum(widths)
+    margin = 65
+    header_h = 88
+    row_h = 76
+    top_h = 300
+    bottom_h = 95
+    height = top_h + header_h + len(rows) * row_h + bottom_h
+
+    img = Image.new("RGB", (total_width + margin * 2, height), white)
+    draw = ImageDraw.Draw(img)
+
+    try:
+        font_path = r"C:\Windows\Fonts\arial.ttf"
+        bold_path = r"C:\Windows\Fonts\arialbd.ttf"
+        title_font = ImageFont.truetype(bold_path, 58)
+        subtitle_font = ImageFont.truetype(font_path, 30)
+        header_font = ImageFont.truetype(bold_path, 25)
+        cell_font = ImageFont.truetype(font_path, 27)
+        name_font = ImageFont.truetype(bold_path, 28)
+        metric_font = ImageFont.truetype(bold_path, 35)
+        small_font = ImageFont.truetype(font_path, 22)
+    except Exception:
+        title_font = ImageFont.load_default()
+        subtitle_font = header_font = cell_font = name_font = title_font
+        metric_font = small_font = title_font
+
+    # Header utama
+    draw.rectangle((0, 0, img.width, 190), fill=burgundy_dark)
+    draw.rectangle((0, 184, img.width, 195), fill=gold)
+    draw.text((margin, 35), "REKAP ABSENSI & KEHADIRAN TIM",
+              font=title_font, fill=white)
+    draw.text((margin, 112), "EQUISPARTA  |  WISMILAK DISTRIBUTION",
+              font=subtitle_font, fill=(239, 220, 190))
+
+    if cutoff_dates:
+        start = cutoff_dates[0].strftime("%d %b %Y")
+        end = cutoff_dates[-1].strftime("%d %b %Y")
+        period_text = f"PERIODE CUT-OFF: {start} s/d {end}  |  {period_key}"
+    else:
+        period_text = f"PERIODE: {period_key}"
+
+    draw.text((margin, 215), period_text, font=subtitle_font, fill=text)
+
+    # Kartu ringkasan
+    metrics = [
+        ("TOTAL KARYAWAN", len(rows)),
+        ("HADIR", pd.to_numeric(df["Hadir"], errors="coerce").fillna(0).sum()),
+        ("LEMBUR", pd.to_numeric(df["Lembur (Kali)"], errors="coerce").fillna(0).sum()),
+        ("SAKIT", pd.to_numeric(df["Sakit"], errors="coerce").fillna(0).sum()),
+        ("IZIN / ALPHA", (
+            pd.to_numeric(df["Izin/Cuti"], errors="coerce").fillna(0).sum()
+            + pd.to_numeric(df["Alpha"], errors="coerce").fillna(0).sum()
+        )),
+    ]
+
+    gap = 18
+    card_y1, card_y2 = 258, 370
+    card_w = (total_width - gap * 4) // 5
+
+    for i, (label, value) in enumerate(metrics):
+        x1 = margin + i * (card_w + gap)
+        x2 = x1 + card_w
+        draw.rounded_rectangle(
+            (x1, card_y1, x2, card_y2), radius=15,
+            fill=light, outline=line, width=2
+        )
+        draw.text((x1 + 18, card_y1 + 16), str(label),
+                  font=small_font, fill=muted)
+        draw.text((x1 + 18, card_y1 + 52), f"{int(value):,}",
+                  font=metric_font, fill=burgundy)
+
+    # Tabel
+    table_y = top_h
+    x = margin
+    headers = [
+        "NIK", "NAMA KARYAWAN", "HADIR", "LEMBUR\n(KALI)",
+        "SAKIT", "IZIN/CUTI", "ALPHA", "LIBUR",
+        "TOTAL HARI", "UPDATE TERAKHIR"
+    ]
+
+    for i, (w, label) in enumerate(zip(widths, headers)):
+        draw.rectangle(
+            (x, table_y, x + w, table_y + header_h),
+            fill=burgundy, outline=white, width=2
+        )
+        draw.multiline_text(
+            (x + w / 2, table_y + header_h / 2),
+            label, font=header_font, fill=white,
+            anchor="mm", align="center", spacing=4
+        )
+        x += w
+
+    for ri, rec in enumerate(rows):
+        y1 = table_y + header_h + ri * row_h
+        y2 = y1 + row_h
+        fill = white if ri % 2 == 0 else light
+        x = margin
+
+        values = [str(rec.get(c, "-")) for c in columns]
+        for ci, (w, value) in enumerate(zip(widths, values)):
+            draw.rectangle((x, y1, x + w, y2), fill=fill, outline=line, width=2)
+
+            fnt = name_font if ci == 1 else (small_font if ci == 9 else cell_font)
+            if ci == 1 and len(value) > 27:
+                value = value[:25] + "..."
+            if ci == 9 and len(value) > 27:
+                value = value[:25] + "..."
+
+            anchor = "lm" if ci in (0, 1, 9) else "mm"
+            tx = x + 14 if ci in (0, 1, 9) else x + w / 2
+            draw.text((tx, y1 + row_h / 2), value,
+                      font=fnt, fill=text, anchor=anchor)
+            x += w
+
+    footer_y = table_y + header_h + len(rows) * row_h + 28
+    draw.text(
+        (margin, footer_y),
+        f"EQUISPARTA  |  AREA SALES SUPERVISOR EDITION  |  {period_key}",
+        font=small_font, fill=muted
+    )
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
 def _extract_overtime_from_records(employees_list, records_obj):
     import pandas as _pd
     emp_lookup = {}
@@ -1528,6 +1441,15 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
         ))
         st.dataframe(df_hadir, use_container_width=True, hide_index=True)
 
+        st.download_button(
+            label="Download Rekap Absensi (PNG)",
+            data=_build_attendance_rekap_png(df_hadir, period_key, cutoff_dates),
+            file_name=f"Rekap_Absensi_{period_key}.png",
+            mime="image/png",
+            use_container_width=True,
+            key="download_rekap_absensi_png_baru",
+        )
+
     with tab_prev_lembur:
         df_lembur = _extract_overtime_from_records(employees_list, records_obj)
         c1, c2 = st.columns(2)
@@ -1624,19 +1546,6 @@ if role == "Sales Coordinator":
                     st.rerun()
 
 
-# === EQUISPARTA_SC_PNG_BUTTON_BLOCK ===
-    try:
-        _sc_rows = _collect_dashboard_rekap_rows(extra_locals=locals())
-        _render_fast_wismilak_png_button(
-            _sc_rows,
-            file_name="Rekap_Absensi_Wismilak.png",
-            label="Download Gambar PNG (Tema Wismilak)",
-            key="sc_dl_wismilak_png_btn",
-            extra_locals=locals(),
-        )
-    except Exception as _png_err:
-        st.warning(f"Tombol PNG belum dapat dimuat: {_png_err}")
-# === END_EQUISPARTA_SC_PNG_BUTTON_BLOCK ===
 
     with tab_lembur:
         st.caption("Catatan: WSS & Driver tidak memiliki kolom tunjangan lembur (uang makan sudah 3x/hari).")
