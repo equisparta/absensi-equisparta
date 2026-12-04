@@ -611,6 +611,10 @@ def _render_kegiatan_sc_input(label: str = "Kegiatan Lembur (Maks. 10 kata / 70 
 
 st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="📋", layout="centered")
 
+# === EQUISPARTA_HEADER_CALL ===
+_render_wismilak_header()
+# === END_EQUISPARTA_HEADER_CALL ===
+
 def img_file_to_b64(uploaded_file, max_dim=900, max_base64_bytes=None):
     if not uploaded_file:
         return ""
