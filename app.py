@@ -1081,11 +1081,11 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     text = (45, 39, 39)
     muted = (110, 100, 100)
 
-    widths = [150, 300, 100, 120, 90, 110, 90, 90, 110, 220]
+    widths = [230, 400, 125, 150, 110, 130, 110, 110, 140, 300]
     total_width = sum(widths)
     margin = 40
-    header_h = 76
-    row_h = 66
+    header_h = 104
+    row_h = 90
     top_h = 190
     bottom_h = 75
     height = top_h + header_h + len(rows) * row_h + bottom_h
@@ -1098,11 +1098,11 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
         bold_path = r"C:\Windows\Fonts\arialbd.ttf"
         title_font = ImageFont.truetype(bold_path, 44)
         subtitle_font = ImageFont.truetype(font_path, 25)
-        header_font = ImageFont.truetype(bold_path, 27)
-        cell_font = ImageFont.truetype(font_path, 31)
-        name_font = ImageFont.truetype(bold_path, 32)
+        header_font = ImageFont.truetype(bold_path, 40)
+        cell_font = ImageFont.truetype(font_path, 47)
+        name_font = ImageFont.truetype(bold_path, 48)
         metric_font = ImageFont.truetype(bold_path, 30)
-        small_font = ImageFont.truetype(font_path, 24)
+        small_font = ImageFont.truetype(font_path, 36)
     except Exception:
         title_font = ImageFont.load_default()
         subtitle_font = header_font = cell_font = name_font = title_font
@@ -1157,10 +1157,10 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
             draw.rectangle((x, y1, x + w, y2), fill=fill, outline=line, width=2)
 
             fnt = name_font if ci == 1 else (small_font if ci == 9 else cell_font)
-            if ci == 1 and len(value) > 27:
-                value = value[:25] + "..."
-            if ci == 9 and len(value) > 27:
-                value = value[:25] + "..."
+            if ci == 1 and len(value) > 17:
+                value = value[:14] + "..."
+            if ci == 9 and len(value) > 16:
+                value = value[:13] + "..."
 
             anchor = "lm" if ci in (0, 1, 9) else "mm"
             tx = x + 14 if ci in (0, 1, 9) else x + w / 2
