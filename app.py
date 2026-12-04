@@ -1081,11 +1081,11 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     text = (45, 39, 39)
     muted = (110, 100, 100)
 
-    widths = [230, 400, 125, 150, 110, 130, 110, 110, 140, 300]
+    widths = [150, 300, 100, 120, 90, 110, 90, 90, 110, 220]
     total_width = sum(widths)
     margin = 40
-    header_h = 104
-    row_h = 90
+    header_h = 76
+    row_h = 66
     top_h = 190
     bottom_h = 75
     height = top_h + header_h + len(rows) * row_h + bottom_h
