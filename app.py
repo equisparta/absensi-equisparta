@@ -1509,7 +1509,7 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
                     item = lembur_per_tanggal[tgl]
                     peserta = sorted(item["peserta"], key=str.lower)
 
-                    with st.expander(f"LEMBUR ? {tgl} | {len(peserta)} Peserta", expanded=False):
+                    with st.expander(f"LEMBUR - {tgl} | {len(peserta)} Peserta", expanded=False):
                         st.markdown("**Peserta:** " + (", ".join(peserta) if peserta else "-"))
 
                         if item["jam"]:
