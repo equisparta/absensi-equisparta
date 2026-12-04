@@ -190,7 +190,7 @@ def _apply_wismilak_ui_theme():
         unsafe_allow_html=True,
     )
 
-def _render_wismilak_header(title: str = "EQUISPARTA | REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Tema Editorial Wismilak | Monitoring Kehadiran, Lembur & Status Tim"):
+def _render_wismilak_header(title: str = "EQUISPARTA | REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Attendance, Overtime & Team Management"):
     _apply_wismilak_ui_theme()
 
     logo_path = Path(__file__).resolve().parent / "logo_equisparta.png"
@@ -750,6 +750,34 @@ if not st.session_state.logged_in:
             st.session_state.spv_uid = acc["spv_uid"]
             st.session_state.spv_code = f"{user_id} ({acc['spv_code']})"
             st.rerun()
+    # === EQUISPARTA_LOGIN_COPYRIGHT ===
+    st.markdown("""
+    <style>
+    .eq-login-footer {
+        text-align: center;
+        padding: 25px 8px 12px;
+        margin-top: 30px;
+        border-top: 1px solid rgba(120, 100, 75, 0.20);
+    }
+    .eq-login-footer .crafted {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: #580C14;
+        margin-bottom: 7px;
+    }
+    .eq-login-footer .copyright {
+        font-size: 10px;
+        letter-spacing: 0.5px;
+        color: #81796F;
+    }
+    </style>
+    <div class="eq-login-footer">
+        <div class="crafted">CRAFTED BY EKKY SYAHRUDDIN</div>
+        <div class="copyright">&copy; 2026 EQUISPARTA. All Rights Reserved.</div>
+    </div>
+    """, unsafe_allow_html=True)
+    # === END_EQUISPARTA_LOGIN_COPYRIGHT ===
     st.stop()
 
 spv_uid = st.session_state.spv_uid
