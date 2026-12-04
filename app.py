@@ -1060,10 +1060,17 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     from PIL import Image, ImageDraw, ImageFont
 
     df = df_hadir.copy() if df_hadir is not None else pd.DataFrame()
-    columns = [
-        "NIK", "Nama", "Hadir", "Lembur (Kali)", "Sakit",
-        "Izin/Cuti", "Alpha", "Libur", "Total Hari", "Update Terakhir"
-    ]
+    update_text = "-"
+    if "Update Terakhir" in df.columns:
+        update_values = pd.to_datetime(df["Update Terakhir"], errors="coerce")
+        if update_values.notna().any():
+            update_text = update_values.max().strftime("%d %b %Y")
+        else:
+            valid_updates = df["Update Terakhir"].dropna().astype(str)
+            if not valid_updates.empty:
+                update_text = valid_updates.iloc[-1]
+
+    columns = ["NIK", "Nama", "Hadir", "Lembur (Kali)", "Sakit", "Izin/Cuti", "Alpha", "Libur", "Total Hari"]
 
     for col in columns:
         if col not in df.columns:
@@ -1081,7 +1088,7 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     text = (45, 39, 39)
     muted = (110, 100, 100)
 
-    widths = [165, 330, 110, 130, 100, 120, 100, 100, 120, 240]
+    widths = [165, 450, 110, 130, 100, 120, 100, 100, 120]
     total_width = sum(widths)
     margin = 40
     header_h = 76
@@ -1128,11 +1135,7 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     # Tabel
     table_y = top_h
     x = margin
-    headers = [
-        "NIK", "NAMA KARYAWAN", "HADIR", "LEMBUR\n(KALI)",
-        "SAKIT", "IZIN/CUTI", "ALPHA", "LIBUR",
-        "TOTAL HARI", "UPDATE TERAKHIR"
-    ]
+    headers = ["NIK", "NAMA KARYAWAN", "HADIR", "LEMBUR\n(KALI)", "SAKIT", "IZIN/CUTI", "ALPHA", "LIBUR", "TOTAL HARI"]
 
     for i, (w, label) in enumerate(zip(widths, headers)):
         draw.rectangle(
@@ -1157,11 +1160,6 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
             draw.rectangle((x, y1, x + w, y2), fill=fill, outline=line, width=2)
 
             fnt = name_font if ci == 1 else (small_font if ci == 9 else cell_font)
-            if ci == 1 and len(value) > 17:
-                value = value[:14] + "..."
-            if ci == 9 and len(value) > 16:
-                value = value[:13] + "..."
-
             anchor = "lm" if ci in (0, 1, 9) else "mm"
             tx = x + 14 if ci in (0, 1, 9) else x + w / 2
             draw.text((tx, y1 + row_h / 2), value,
@@ -1173,6 +1171,12 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
         (margin, footer_y),
         f"EQUISPARTA  |  AREA SALES SUPERVISOR EDITION  |  {period_key}",
         font=small_font, fill=muted
+    )
+
+    draw.text(
+        (img.width - margin, footer_y),
+        f"UPDATE TERAKHIR: {update_text}",
+        font=small_font, fill=muted, anchor="ra"
     )
 
     buf = io.BytesIO()
