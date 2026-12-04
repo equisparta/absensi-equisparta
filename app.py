@@ -1,4 +1,4 @@
-﻿import re
+import re
 import streamlit as st
 import base64
 import json
@@ -1649,29 +1649,90 @@ if role == "Sales Coordinator":
 
     with tab_sakit:
         if employees:
-            emp_sakit = st.selectbox("Pilih Nama Karyawan", employees, format_func=lambda e: e["nama"], key="emp_sakit")
-            tgl_sakit = st.date_input(
-                "Tanggal Sakit",
-                value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
-                min_value=cutoff_dates[0],
-                max_value=cutoff_dates[-1],
-                key="tgl_sakit"
+            emp_sakit = st.selectbox(
+                "Pilih Nama Karyawan",
+                employees,
+                format_func=lambda e: e["nama"],
+                key="emp_sakit"
             )
-            foto_sakit = st.file_uploader("Upload Foto Surat Dokter / Izin Sakit", type=["jpg", "jpeg", "png"])
-            if st.button("📎 Lampirkan Surat Sakit", type="primary", use_container_width=True):
-                if not foto_sakit:
+
+            col_mulai, col_selesai = st.columns(2)
+            with col_mulai:
+                tgl_mulai_sakit = st.date_input(
+                    "Tanggal Mulai Sakit",
+                    value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
+                    min_value=cutoff_dates[0],
+                    max_value=cutoff_dates[-1],
+                    key="tgl_mulai_sakit"
+                )
+            with col_selesai:
+                tgl_selesai_sakit = st.date_input(
+                    "Tanggal Selesai Sakit",
+                    value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
+                    min_value=cutoff_dates[0],
+                    max_value=cutoff_dates[-1],
+                    key="tgl_selesai_sakit"
+                )
+
+            foto_sakit = st.file_uploader(
+                "Upload Foto Surat Dokter / Izin Sakit",
+                type=["jpg", "jpeg", "png"],
+                key="foto_surat_sakit"
+            )
+
+            st.caption("Satu surat akan dilampirkan ke seluruh tanggal dalam rentang yang dipilih.")
+
+            if st.button("Lampirkan Surat Sakit", type="primary", use_container_width=True):
+                if tgl_mulai_sakit > tgl_selesai_sakit:
+                    st.error("Tanggal mulai tidak boleh melewati tanggal selesai.")
+                elif not foto_sakit:
                     st.error("Pilih foto surat sakit terlebih dahulu.")
                 else:
+                    from datetime import timedelta
+
                     b64_sakit = img_file_to_b64(foto_sakit, max_dim=1100)
-                    skt_payload = {
-                        "status": "Sakit",
-                        "sick_letter_b64": b64_sakit,
-                        "lembur": None
-                    }
-                    ok_sk, _, _ = safe_db_call(save_attendance_record, spv_uid, period_key, emp_sakit["doc_id"], tgl_sakit.isoformat(), skt_payload)
-                    if not ok_sk:
-                        queue_sync_op("attendance", {"spv_uid": spv_uid, "period_key": period_key, "emp_id": emp_sakit["doc_id"], "date_str": tgl_sakit.isoformat(), "data": skt_payload})
-                    st.success("Surat sakit berhasil dilampirkan!")
+                    tanggal = tgl_mulai_sakit
+                    berhasil = 0
+                    antrean = 0
+
+                    while tanggal <= tgl_selesai_sakit:
+                        tgl_str_sakit = tanggal.isoformat()
+                        skt_payload = {
+                            "status": "Sakit",
+                            "sick_letter_b64": b64_sakit,
+                            "lembur": None
+                        }
+
+                        ok_sk, _, _ = safe_db_call(
+                            save_attendance_record,
+                            spv_uid,
+                            period_key,
+                            emp_sakit["doc_id"],
+                            tgl_str_sakit,
+                            dict(skt_payload)
+                        )
+
+                        if ok_sk:
+                            berhasil += 1
+                        else:
+                            queue_sync_op("attendance", {
+                                "spv_uid": spv_uid,
+                                "period_key": period_key,
+                                "emp_id": emp_sakit["doc_id"],
+                                "date_str": tgl_str_sakit,
+                                "data": dict(skt_payload)
+                            })
+                            antrean += 1
+
+                        tanggal += timedelta(days=1)
+
+                    st.success(
+                        f"Surat sakit diproses untuk {berhasil + antrean} hari "
+                        f"({tgl_mulai_sakit.strftime('%d/%m/%Y')} s.d. "
+                        f"{tgl_selesai_sakit.strftime('%d/%m/%Y')})."
+                    )
+                    if antrean:
+                        st.warning(f"{antrean} tanggal masuk antrean sinkronisasi.")
                     st.rerun()
 
     # Fitur kalender libur dinonaktifkan pada akun Sales Coordinator
