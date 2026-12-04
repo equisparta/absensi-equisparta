@@ -124,3 +124,21 @@ def set_approval(spv_uid, period_key, emp_id, is_approved, note=""):
     else:
         approved_map.pop(emp_id, None)
     ref.set({"spv_uid": spv_uid, "period_key": period_key, "approved_map": approved_map})
+
+def delete_sick_letter_attachment(spv_uid, period_key, emp_id, date_str):
+    """Hapus hanya lampiran surat sakit; status absensi tetap."""
+    doc_id = f"{spv_uid}_{period_key}_{emp_id}_{date_str}"
+    doc = db.collection("attendance").document(doc_id)
+    snapshot = doc.get()
+
+    if not snapshot.exists:
+        raise ValueError("Data absensi tidak ditemukan.")
+
+    record = snapshot.to_dict() or {}
+    if record.get("status") != "Sakit":
+        raise ValueError("Status absensi bukan Sakit. Lampiran tidak dihapus.")
+
+    if record.get("sick_letter_b64"):
+        doc.update({"sick_letter_b64": firestore.DELETE_FIELD})
+
+    return True

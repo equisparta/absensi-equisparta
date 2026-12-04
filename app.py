@@ -1453,12 +1453,88 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
         )
 
     with tab_prev_lembur:
-        df_lembur = _extract_overtime_from_records(employees_list, records_obj)
-        c1, c2 = st.columns(2)
-        c1.metric("Karyawan Tercatat", len(df_lembur))
-        tot_kali = int(_pd.to_numeric(df_lembur["Jumlah Lembur (Kali)"], errors="coerce").fillna(0).sum())
-        c2.metric("Total Lembur (Kali)", f"{tot_kali} kali")
-        pass  # Preview absen/lembur Sales Coordinator dinonaktifkan
+        if allow_edit:
+            import base64 as _base64
+
+            nama_map = {}
+            for emp in (employees_list or []):
+                eid = str(emp.get("doc_id") or emp.get("id") or "").strip()
+                nama = str(emp.get("nama") or emp.get("Nama") or emp.get("name") or eid).strip()
+                if eid:
+                    nama_map[eid] = nama
+
+            lembur_per_tanggal = {}
+
+            for eid, tgl, pay in _iter_record_entries(records_obj):
+                is_lbr, jam_str, ket_str = _get_overtime_info(pay)
+                if not is_lbr:
+                    continue
+
+                lbr = pay.get("lembur") if isinstance(pay.get("lembur"), dict) else {}
+                nama = nama_map.get(str(eid), str(pay.get("nama") or pay.get("Nama") or eid))
+                foto = str(lbr.get("photo_b64") or "").strip()
+
+                item = lembur_per_tanggal.setdefault(str(tgl), {
+                    "peserta": set(),
+                    "jam": set(),
+                    "kegiatan": set(),
+                    "foto": [],
+                    "foto_set": set(),
+                })
+
+                if nama:
+                    item["peserta"].add(nama)
+                if jam_str:
+                    item["jam"].add(jam_str)
+                if ket_str:
+                    item["kegiatan"].add(ket_str)
+
+                # Foto yang sama tersimpan pada setiap peserta; tampilkan sekali saja.
+                if foto and foto not in item["foto_set"]:
+                    item["foto_set"].add(foto)
+                    item["foto"].append(foto)
+
+            total_peserta = sum(len(v["peserta"]) for v in lembur_per_tanggal.values())
+            total_foto = sum(len(v["foto"]) for v in lembur_per_tanggal.values())
+
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Tanggal Lembur", len(lembur_per_tanggal))
+            c2.metric("Total Peserta", total_peserta)
+            c3.metric("Bukti Foto", total_foto)
+
+            if not lembur_per_tanggal:
+                st.info("Belum ada data lembur pada periode ini.")
+            else:
+                for tgl in sorted(lembur_per_tanggal.keys(), reverse=True):
+                    item = lembur_per_tanggal[tgl]
+                    peserta = sorted(item["peserta"], key=str.lower)
+
+                    with st.expander(f"LEMBUR ? {tgl} | {len(peserta)} Peserta", expanded=False):
+                        st.markdown("**Peserta:** " + (", ".join(peserta) if peserta else "-"))
+
+                        if item["jam"]:
+                            st.markdown("**Jam:** " + " | ".join(sorted(item["jam"])))
+
+                        if item["kegiatan"]:
+                            st.markdown("**Kegiatan:** " + " | ".join(sorted(item["kegiatan"])))
+
+                        if item["foto"]:
+                            st.markdown("**Bukti Lembur:**")
+                            for no, foto_b64 in enumerate(item["foto"], start=1):
+                                try:
+                                    image_bytes = _base64.b64decode(foto_b64)
+                                    st.image(
+                                        image_bytes,
+                                        caption=f"Bukti lembur tanggal {tgl}" +
+                                                (f" ({no})" if len(item["foto"]) > 1 else ""),
+                                        use_container_width=True,
+                                    )
+                                except Exception:
+                                    st.warning(f"Bukti foto ke-{no} pada tanggal {tgl} tidak dapat ditampilkan.")
+                        else:
+                            st.warning("Belum ada foto bukti lembur yang diunggah.")
+        else:
+            st.info("Preview bukti lembur hanya tersedia untuk Supervisor.")
 
     with tab_prev_tim:
         tim_rows = []
@@ -1524,6 +1600,42 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
                             caption=f"Surat sakit: {nama} | Tanggal: {tgl}",
                             use_container_width=True
                         )
+
+                        konfirmasi_hapus = st.checkbox(
+                            "Saya yakin ingin menghapus lampiran surat ini",
+                            key=f"confirm_hapus_surat_{eid}_{tgl}"
+                        )
+
+                        if st.button(
+                            "Hapus Lampiran Surat Sakit",
+                            key=f"hapus_surat_{eid}_{tgl}",
+                            type="secondary",
+                            disabled=not konfirmasi_hapus,
+                            use_container_width=True
+                        ):
+                            from database import delete_sick_letter_attachment
+
+                            ok_del, _, err_del = safe_db_call(
+                                delete_sick_letter_attachment,
+                                spv_uid,
+                                period_key,
+                                eid,
+                                tgl
+                            )
+
+                            if ok_del:
+                                records_obj.get(eid, {}).get(tgl, {}).pop(
+                                    "sick_letter_b64", None
+                                )
+                                st.success(
+                                    f"Lampiran surat sakit {nama} tanggal {tgl} berhasil dihapus. "
+                                    "Status tetap Sakit."
+                                )
+                                st.rerun()
+                            else:
+                                st.error(
+                                    f"Gagal menghapus lampiran {nama} tanggal {tgl}: {err_del}"
+                                )
                 except Exception as exc:
                     st.error(f"Gagal menampilkan surat sakit {nama} ({tgl}): {exc}")
         else:
