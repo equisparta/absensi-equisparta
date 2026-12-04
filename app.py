@@ -573,11 +573,12 @@ def _render_kegiatan_sc_input(label: str = "Kegiatan Lembur (Maks. 10 kata / 70 
 
 st.set_page_config(page_title="Absensi & Tunjangan Sales", page_icon="📋", layout="centered")
 
-def img_file_to_b64(uploaded_file, max_dim=900):
+def img_file_to_b64(uploaded_file, max_dim=900, max_base64_bytes=None):
     if not uploaded_file:
         return ""
     import io, base64
     from PIL import Image
+
     uploaded_file.seek(0)
     raw = Image.open(uploaded_file)
     if raw.mode in ("RGBA", "LA") or (raw.mode == "P" and "transparency" in raw.info):
@@ -586,10 +587,29 @@ def img_file_to_b64(uploaded_file, max_dim=900):
         img = Image.alpha_composite(white_bg, rgba).convert("RGB")
     else:
         img = raw.convert("RGB")
+
     img.thumbnail((max_dim, max_dim))
-    buf = io.BytesIO()
-    img.save(buf, format="PNG", optimize=True)
-    return base64.b64encode(buf.getvalue()).decode("utf-8")
+
+    # Pemanggilan biasa tetap menggunakan PNG agar foto/tanda tangan lain tidak berubah.
+    if max_base64_bytes is None:
+        buf = io.BytesIO()
+        img.save(buf, format="PNG", optimize=True)
+        return base64.b64encode(buf.getvalue()).decode("utf-8")
+
+    # Khusus lampiran surat sakit: JPEG dengan batas ukuran Base64.
+    current_dim = max_dim
+    while current_dim >= 320:
+        work = img.copy()
+        work.thumbnail((current_dim, current_dim))
+        for quality in (85, 75, 65, 55, 45, 35):
+            buf = io.BytesIO()
+            work.save(buf, format="JPEG", quality=quality, optimize=True)
+            encoded = base64.b64encode(buf.getvalue())
+            if len(encoded) <= max_base64_bytes:
+                return encoded.decode("utf-8")
+        current_dim = int(current_dim * 0.85)
+
+    raise ValueError("Ukuran foto surat sakit masih terlalu besar setelah kompresi.")
 
 def safe_db_call(fn, *args, retries=2, delay=0.6, **kwargs):
     last_err = None
@@ -1634,7 +1654,7 @@ if role == "Sales Coordinator":
                 else:
                     from datetime import timedelta
 
-                    b64_sakit = img_file_to_b64(foto_sakit, max_dim=1100)
+                    b64_sakit = img_file_to_b64(foto_sakit, max_dim=1100, max_base64_bytes=700 * 1024)
                     tanggal = tgl_mulai_sakit
                     berhasil = 0
                     antrean = 0
@@ -1657,6 +1677,21 @@ if role == "Sales Coordinator":
                         )
 
                         if ok_sk:
+                            # Bersihkan antrean lama untuk record yang sama setelah berhasil disimpan.
+                            st.session_state.pending_sync_queue = [
+                                item for item in st.session_state.pending_sync_queue
+                                if not (
+                                    item.get("op_type") == "attendance"
+                                    and item.get("payload", {}).get("emp_id") == emp_sakit["doc_id"]
+                                    and item.get("payload", {}).get("date_str") == tgl_str_sakit
+                                )
+                            ]
+                            st.session_state.last_sync_errors = [
+                                msg for msg in st.session_state.last_sync_errors
+                                if not msg.startswith(
+                                    f"Gagal menyimpan surat sakit tanggal {tanggal.strftime('%d/%m/%Y')}:"
+                                )
+                            ]
                             berhasil += 1
                         else:
                             queue_sync_op("attendance", {
