@@ -1613,40 +1613,47 @@ if role == "Sales Coordinator":
 
     with tab_sakit:
         if employees:
-            emp_sakit = st.selectbox(
-                "Pilih Nama Karyawan",
-                employees,
-                format_func=lambda e: e["nama"],
-                key="emp_sakit"
-            )
-
-            col_mulai, col_selesai = st.columns(2)
-            with col_mulai:
-                tgl_mulai_sakit = st.date_input(
-                    "Tanggal Mulai Sakit",
-                    value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
-                    min_value=cutoff_dates[0],
-                    max_value=cutoff_dates[-1],
-                    key="tgl_mulai_sakit"
-                )
-            with col_selesai:
-                tgl_selesai_sakit = st.date_input(
-                    "Tanggal Selesai Sakit",
-                    value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
-                    min_value=cutoff_dates[0],
-                    max_value=cutoff_dates[-1],
-                    key="tgl_selesai_sakit"
+            with st.form("form_lampirkan_surat_sakit"):
+                emp_sakit = st.selectbox(
+                    "Pilih Nama Karyawan",
+                    employees,
+                    format_func=lambda e: e["nama"],
+                    key="emp_sakit"
                 )
 
-            foto_sakit = st.file_uploader(
-                "Upload Foto Surat Dokter / Izin Sakit",
-                type=["jpg", "jpeg", "png"],
-                key="foto_surat_sakit"
-            )
+                col_mulai, col_selesai = st.columns(2)
+                with col_mulai:
+                    tgl_mulai_sakit = st.date_input(
+                        "Tanggal Mulai Sakit",
+                        value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
+                        min_value=cutoff_dates[0],
+                        max_value=cutoff_dates[-1],
+                        key="tgl_mulai_sakit"
+                    )
+                with col_selesai:
+                    tgl_selesai_sakit = st.date_input(
+                        "Tanggal Selesai Sakit",
+                        value=min(max(today, cutoff_dates[0]), cutoff_dates[-1]),
+                        min_value=cutoff_dates[0],
+                        max_value=cutoff_dates[-1],
+                        key="tgl_selesai_sakit"
+                    )
 
-            st.caption("Satu surat akan dilampirkan ke seluruh tanggal dalam rentang yang dipilih.")
+                foto_sakit = st.file_uploader(
+                    "Upload Foto Surat Dokter / Izin Sakit",
+                    type=["jpg", "jpeg", "png"],
+                    key="foto_surat_sakit"
+                )
 
-            if st.button("Lampirkan Surat Sakit", type="primary", use_container_width=True):
+                st.caption("Satu surat akan dilampirkan ke seluruh tanggal dalam rentang yang dipilih.")
+
+                submit_sakit = st.form_submit_button(
+                    "Lampirkan Surat Sakit",
+                    type="primary",
+                    use_container_width=True
+                )
+
+            if submit_sakit:
                 if tgl_mulai_sakit > tgl_selesai_sakit:
                     st.error("Tanggal mulai tidak boleh melewati tanggal selesai.")
                 elif not foto_sakit:
@@ -1654,7 +1661,11 @@ if role == "Sales Coordinator":
                 else:
                     from datetime import timedelta
 
-                    b64_sakit = img_file_to_b64(foto_sakit, max_dim=1100, max_base64_bytes=700 * 1024)
+                    b64_sakit = img_file_to_b64(
+                        foto_sakit,
+                        max_dim=1100,
+                        max_base64_bytes=700 * 1024
+                    )
                     tanggal = tgl_mulai_sakit
                     berhasil = 0
                     antrean = 0
@@ -1677,7 +1688,6 @@ if role == "Sales Coordinator":
                         )
 
                         if ok_sk:
-                            # Bersihkan antrean lama untuk record yang sama setelah berhasil disimpan.
                             st.session_state.pending_sync_queue = [
                                 item for item in st.session_state.pending_sync_queue
                                 if not (
