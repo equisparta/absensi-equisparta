@@ -490,158 +490,212 @@ def _render_wismilak_absensi_png(rows_data, title_text: str = "REKAP ABSENSI & K
     import datetime as _dt
     from PIL import Image as _Image, ImageDraw as _ImageDraw
 
-    cols = [
-        ("NIK", 265),
-        ("Nama", 385),
-        ("Hadir", 135),
-        ("Lembur", 150),
-        ("Sakit", 125),
-        ("Izin", 125),
-        ("Alpha", 125),
-        ("Libur", 125),
-        ("Total", 140),
-        ("Update Terakhir", 345),
-    ]
-
     norm_rows = []
     if rows_data is not None:
         if hasattr(rows_data, "to_dict"):
-            for rec in rows_data.to_dict(orient="records"):
-                norm_rows.append([
-                    rec.get("NIK", rec.get("nik", "")),
-                    rec.get("Nama", rec.get("nama", "")),
-                    rec.get("Hadir", rec.get("hadir", 0)),
-                    rec.get("Lembur (Kali)", rec.get("lembur", 0)),
-                    rec.get("Sakit", rec.get("sakit", 0)),
-                    rec.get("Izin/Cuti", rec.get("izin", 0)),
-                    rec.get("Alpha", rec.get("alpha", 0)),
-                    rec.get("Libur", rec.get("libur", 0)),
-                    rec.get("Total Hari", rec.get("total_hari", 0)),
-                    rec.get("Update Terakhir", rec.get("update_terakhir", "")),
-                ])
+            source_rows = rows_data.to_dict(orient="records")
         else:
-            for item in rows_data:
-                if isinstance(item, dict):
-                    norm_rows.append([
-                        item.get("NIK", item.get("nik", "")),
-                        item.get("Nama", item.get("nama", "")),
-                        item.get("Hadir", item.get("hadir", 0)),
-                        item.get("Lembur (Kali)", item.get("lembur", 0)),
-                        item.get("Sakit", item.get("sakit", 0)),
-                        item.get("Izin/Cuti", item.get("izin", 0)),
-                        item.get("Alpha", item.get("alpha", 0)),
-                        item.get("Libur", item.get("libur", 0)),
-                        item.get("Total Hari", item.get("total_hari", 0)),
-                        item.get("Update Terakhir", item.get("update_terakhir", "")),
-                    ])
-                elif isinstance(item, (list, tuple)):
-                    padded = list(item[:10]) + [""] * max(0, 10 - len(item))
-                    norm_rows.append(padded)
+            source_rows = rows_data
 
-    if not norm_rows or sum(int(r[8] or 0) for r in norm_rows) == 0:
+        for item in source_rows:
+            if isinstance(item, dict):
+                norm_rows.append([
+                    item.get("NIK", item.get("nik", "-")),
+                    item.get("Nama", item.get("nama", "")),
+                    item.get("Hadir", item.get("hadir", 0)),
+                    item.get("Lembur (Kali)", item.get("lembur", 0)),
+                    item.get("Sakit", item.get("sakit", 0)),
+                    item.get("Izin/Cuti", item.get("izin", 0)),
+                    item.get("Alpha", item.get("alpha", 0)),
+                    item.get("Libur", item.get("libur", 0)),
+                    item.get("Total Hari", item.get("total_hari", 0)),
+                    item.get("Update Terakhir", item.get("update_terakhir", "-")),
+                ])
+            elif isinstance(item, (list, tuple)):
+                norm_rows.append(list(item[:10]) + [""] * max(0, 10 - len(item)))
+
+    if not norm_rows or sum(int(float(r[8] or 0)) for r in norm_rows) == 0:
         norm_rows = _default_rekap_tim_rows()
 
+    # Landscape lebar dengan 9 kolom utama agar angka lebih lega.
+    cols = [
+        ("NIK", 220),
+        ("NAMA KARYAWAN", 600),
+        ("HADIR", 170),
+        ("LEMBUR", 170),
+        ("SAKIT", 170),
+        ("IZIN", 170),
+        ("ALPHA", 170),
+        ("LIBUR", 170),
+        ("TOTAL", 190),
+    ]
+
     W = sum(c[1] for c in cols) + 80
-    banner_h = 132
-    hdr_h = 82
-    row_h = 128
-    top_pad = 158
-    bot_pad = 60
-    H = max(440, top_pad + hdr_h + len(norm_rows) * row_h + bot_pad)
+    banner_h = 155
+    summary_top = 190
+    summary_h = 125
+    table_top = 355
+    hdr_h = 76
+    row_h = 105
+    bot_pad = 75
+    H = table_top + hdr_h + len(norm_rows) * row_h + bot_pad
 
-    bg_ivory = (247, 244, 238)
-    card_white = (255, 255, 255)
-    burgundy_dark = (88, 12, 20)
-    crimson_brand = (168, 22, 38)
-    gold_accent = (197, 152, 62)
-    row_alt = (252, 249, 244)
-    border_line = (212, 204, 190)
-    ink_dark = (20, 22, 26)
-    ink_muted = (82, 88, 100)
+    bg = (247, 244, 238)
+    white = (255, 255, 255)
+    burgundy = (88, 12, 20)
+    red = (168, 22, 38)
+    gold = (197, 152, 62)
+    ink = (25, 27, 31)
+    muted = (95, 95, 100)
+    border = (220, 213, 203)
 
-    img = _Image.new("RGB", (W, H), bg_ivory)
+    img = _Image.new("RGB", (W, H), bg)
     draw = _ImageDraw.Draw(img)
 
-    f_title = _load_wismilak_font(44, bold=True)
-    f_sub = _load_wismilak_font(25, bold=False)
-    f_hdr = _load_wismilak_font(27, bold=True)
-    f_text = _load_wismilak_font(28, bold=False)
-    f_text_b = _load_wismilak_font(28, bold=True)
-    # Font angka diperbesar agar lebih mudah dibaca
-    f_num = _load_wismilak_font(60, bold=False)
-    f_num_b = _load_wismilak_font(60, bold=True)
-    f_foot = _load_wismilak_font(23, bold=False)
+    f_title = _load_wismilak_font(52, bold=True)
+    f_sub = _load_wismilak_font(27)
+    f_card_label = _load_wismilak_font(23, bold=True)
+    f_card_num = _load_wismilak_font(43, bold=True)
+    f_hdr = _load_wismilak_font(25, bold=True)
+    f_text = _load_wismilak_font(31)
+    f_text_b = _load_wismilak_font(32, bold=True)
+    f_num = _load_wismilak_font(43)
+    f_num_b = _load_wismilak_font(47, bold=True)
+    f_foot = _load_wismilak_font(22)
 
-    today_str = _dt.date.today().strftime("%d %b %Y")
-    draw.rectangle([0, 0, W, banner_h], fill=burgundy_dark)
-    draw.rectangle([0, banner_h - 6, W, banner_h], fill=gold_accent)
-    draw.text((40, 20), title_text, fill=card_white, font=f_title)
-    draw.text((40, 74), f"{subtitle_text}  |  Cutoff: {today_str}  |  Total: {len(norm_rows)} Personel", fill=(238, 214, 158), font=f_sub)
+    def as_int(value):
+        try:
+            return int(float(value or 0))
+        except Exception:
+            return 0
 
-    bw, bh = 320, 54
-    bx0, by0 = W - 40 - bw, 38
-    draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + bh], radius=9, fill=crimson_brand, outline=gold_accent, width=2)
-    draw.text((bx0 + 24, by0 + 14), "EQUISPARTA REPORT", fill=card_white, font=f_text_b)
+    totals = {
+        "HADIR": sum(as_int(r[2]) for r in norm_rows),
+        "LEMBUR": sum(as_int(r[3]) for r in norm_rows),
+        "SAKIT": sum(as_int(r[4]) for r in norm_rows),
+        "IZIN": sum(as_int(r[5]) for r in norm_rows),
+        "ALPHA": sum(as_int(r[6]) for r in norm_rows),
+    }
 
-    tx0, ty0, tx1, ty1 = 40, top_pad, W - 40, H - 44
-    draw.rounded_rectangle([tx0, ty0, tx1, ty1], radius=12, fill=card_white, outline=border_line, width=2)
+    today_str = _dt.date.today().strftime("%d %B %Y")
+    draw.rectangle([0, 0, W, banner_h], fill=burgundy)
+    draw.rectangle([0, banner_h - 7, W, banner_h], fill=gold)
+    draw.text((42, 24), title_text, fill=white, font=f_title)
+    draw.text(
+        (45, 95),
+        f"{subtitle_text}  |  Dicetak: {today_str}  |  Personel: {len(norm_rows)}",
+        fill=(238, 214, 158),
+        font=f_sub
+    )
 
-    draw.rounded_rectangle([tx0, ty0, tx1, ty0 + hdr_h], radius=10, fill=crimson_brand)
-    draw.rectangle([tx0, ty0 + hdr_h - 10, tx1, ty0 + hdr_h], fill=crimson_brand)
-    draw.line([(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)], fill=gold_accent, width=3)
+    # Kartu ringkasan angka utama.
+    card_gap = 18
+    card_w = (W - 80 - card_gap * 4) // 5
+    card_items = [
+        ("TOTAL HADIR", totals["HADIR"], (30, 115, 65)),
+        ("TOTAL LEMBUR", totals["LEMBUR"], (140, 100, 20)),
+        ("TOTAL SAKIT", totals["SAKIT"], red),
+        ("TOTAL IZIN", totals["IZIN"], (65, 95, 155)),
+        ("TOTAL ALPHA", totals["ALPHA"], burgundy),
+    ]
 
-    cx = tx0
-    for col_t, cw in cols:
-        draw.text((cx + 14, ty0 + 21), col_t, fill=card_white, font=f_hdr)
-        if cx > tx0:
-            draw.line([(cx, ty0), (cx, ty0 + hdr_h)], fill=(125, 15, 27), width=1)
-        cx += cw
+    for i, (label, value, color) in enumerate(card_items):
+        x = 40 + i * (card_w + card_gap)
+        draw.rounded_rectangle(
+            [x, summary_top, x + card_w, summary_top + summary_h],
+            radius=15, fill=white, outline=border, width=2
+        )
+        draw.text((x + 22, summary_top + 18), label, fill=muted, font=f_card_label)
+        draw.text((x + 22, summary_top + 55), str(value), fill=color, font=f_card_num)
 
-    y_c = ty0 + hdr_h
-    for idx, rdata in enumerate(norm_rows):
-        fill_r = card_white if idx % 2 == 0 else row_alt
-        draw.rectangle([tx0 + 1, y_c, tx1 - 1, y_c + row_h], fill=fill_r)
-        draw.line([(tx0 + 1, y_c + row_h), (tx1 - 1, y_c + row_h)], fill=border_line, width=1)
-        cx = tx0
-        for c_idx, (_, cw) in enumerate(cols):
-            val = rdata[c_idx]
-            txt = "" if val is None else str(val)
-            is_num_col = c_idx in (2, 3, 4, 5, 6, 7, 8)
-            if is_num_col:
-                fnt = f_num_b if c_idx == 8 else f_num
-                y_off = 31
+    tx0, ty0 = 40, table_top
+    tx1 = W - 40
+    draw.rounded_rectangle(
+        [tx0, ty0, tx1, H - 45],
+        radius=12, fill=white, outline=border, width=2
+    )
+    draw.rounded_rectangle(
+        [tx0, ty0, tx1, ty0 + hdr_h],
+        radius=10, fill=red
+    )
+    draw.rectangle(
+        [tx0, ty0 + hdr_h - 10, tx1, ty0 + hdr_h],
+        fill=red
+    )
+    draw.line(
+        [(tx0, ty0 + hdr_h), (tx1, ty0 + hdr_h)],
+        fill=gold, width=4
+    )
+
+    def draw_centered(text, x0, y0, x1, y1, font, fill):
+        box = draw.textbbox((0, 0), text, font=font)
+        tw = box[2] - box[0]
+        th = box[3] - box[1]
+        draw.text(
+            (x0 + (x1 - x0 - tw) / 2, y0 + (y1 - y0 - th) / 2 - box[1]),
+            text, font=font, fill=fill
+        )
+
+    x = tx0
+    for label, width in cols:
+        draw_centered(label, x + 5, ty0, x + width - 5, ty0 + hdr_h, f_hdr, white)
+        if x > tx0:
+            draw.line([(x, ty0), (x, H - 45)], fill=border, width=1)
+        x += width
+
+    y = ty0 + hdr_h
+    for idx, r in enumerate(norm_rows):
+        row_fill = white if idx % 2 == 0 else (250, 247, 242)
+        draw.rectangle([tx0 + 1, y, tx1 - 1, y + row_h], fill=row_fill)
+        draw.line([(tx0 + 1, y + row_h), (tx1 - 1, y + row_h)], fill=border, width=1)
+
+        values = [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]]
+        x = tx0
+
+        for ci, ((_, width), value) in enumerate(zip(cols, values)):
+            txt = str(value if value is not None else "-").strip()
+            font = f_text
+            color = ink
+
+            if ci == 0:
+                font, color = f_text_b, burgundy
+            elif ci == 1:
+                font, color = f_text_b, ink
+                max_width = width - 32
+                while txt and draw.textbbox((0, 0), txt, font=font)[2] > max_width:
+                    txt = txt[:-2] + "?" if len(txt) > 2 else txt[:1]
             else:
-                fnt = f_text_b if c_idx in (0, 1) else f_text
-                y_off = 34
-            col = ink_dark
-            if c_idx == 0:
-                col = burgundy_dark
-            elif c_idx == 2:
-                col = (20, 110, 60)
-            elif c_idx == 3:
-                try:
-                    if float(val) > 0:
-                        col = (140, 90, 10)
-                except Exception:
-                    pass
-            elif c_idx in (4, 5, 6):
-                try:
-                    if float(val) > 0:
-                        col = crimson_brand
-                except Exception:
-                    pass
-            elif c_idx == 9:
-                col = ink_muted
-            draw.text((cx + 14, y_c + y_off), txt, fill=col, font=fnt)
-            if cx > tx0:
-                draw.line([(cx, y_c), (cx, y_c + row_h)], fill=border_line, width=1)
-            cx += cw
-        y_c += row_h
+                font = f_num_b if ci == 8 else f_num
+                if ci == 2:
+                    color = (25, 120, 65)
+                elif ci == 3:
+                    color = (140, 100, 20)
+                elif ci in (4, 5, 6):
+                    color = red if as_int(value) > 0 else ink
+                elif ci == 8:
+                    color = burgundy
 
-    draw.text((40, H - 29), "EQUISPARTA  |  Rekap Kehadiran Tim (Tema Wismilak)", fill=ink_muted, font=f_foot)
+            if ci >= 2:
+                draw_centered(txt, x + 4, y, x + width - 4, y + row_h, font, color)
+            else:
+                box = draw.textbbox((0, 0), txt, font=font)
+                th = box[3] - box[1]
+                draw.text(
+                    (x + 16, y + (row_h - th) / 2 - box[1]),
+                    txt, font=font, fill=color
+                )
+            x += width
+
+        y += row_h
+
+    draw.text(
+        (40, H - 31),
+        "EQUISPARTA  |  AREA SALES SUPERVISOR EDITION  |  REKAP ABSENSI",
+        fill=muted, font=f_foot
+    )
 
     buf = _io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
 
 def _render_fast_wismilak_png_button(rows_data=None, file_name: str = "Rekap_Absensi_Wismilak.png", label: str = "Download Gambar PNG (Tema Wismilak)", key: str = "dl_wismilak_png_btn", extra_locals=None):
