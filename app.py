@@ -605,6 +605,9 @@ def safe_db_call(fn, *args, retries=2, delay=0.6, **kwargs):
 if "pending_sync_queue" not in st.session_state:
     st.session_state.pending_sync_queue = []
 
+if "last_sync_errors" not in st.session_state:
+    st.session_state.last_sync_errors = []
+
 def queue_sync_op(op_type, payload):
     st.session_state.pending_sync_queue.append({
         "op_type": op_type,
@@ -721,6 +724,8 @@ st.info(f"📅 **Periode Cut-Off:** {cutoff_dates[0].strftime('%d %b %Y')} s/d {
 
 if st.session_state.pending_sync_queue:
     st.warning(f"**Antrean Sinkronisasi Sinyal Buruk:** {len(st.session_state.pending_sync_queue)} data menunggu terkirim ke database.")
+    for sync_error in st.session_state.last_sync_errors:
+        st.error(sync_error)
     c_sy1, c_sy2 = st.columns(2)
     with c_sy1:
         if st.button("Sinkronkan Sekarang", type="primary", use_container_width=True):
@@ -1662,7 +1667,7 @@ if role == "Sales Coordinator":
                                 "data": dict(skt_payload)
                             })
                             antrean += 1
-                            st.error(
+                            st.session_state.last_sync_errors.append(
                                 f"Gagal menyimpan surat sakit tanggal "
                                 f"{tanggal.strftime('%d/%m/%Y')}: {err_sk}"
                             )
