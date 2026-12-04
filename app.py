@@ -1642,7 +1642,7 @@ if role == "Sales Coordinator":
                             "lembur": None
                         }
 
-                        ok_sk, _, _ = safe_db_call(
+                        ok_sk, _, err_sk = safe_db_call(
                             save_attendance_record,
                             spv_uid,
                             period_key,
@@ -1662,6 +1662,10 @@ if role == "Sales Coordinator":
                                 "data": dict(skt_payload)
                             })
                             antrean += 1
+                            st.error(
+                                f"Gagal menyimpan surat sakit tanggal "
+                                f"{tanggal.strftime('%d/%m/%Y')}: {err_sk}"
+                            )
 
                         tanggal += timedelta(days=1)
 
