@@ -1423,10 +1423,11 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
     pass  # Preview absen/lembur Sales Coordinator dinonaktifkan
     st.caption("Aturan lembur dihitung **per kali** (1 kali lembur = 1 pada form tunjangan). Anda bisa mengedit atau menghapus data yang salah sebelum menyetujui.")
 
-    tab_prev_hadir, tab_prev_lembur, tab_prev_tim = st.tabs([
+    tab_prev_hadir, tab_prev_lembur, tab_prev_tim, tab_prev_sakit = st.tabs([
         "Preview Kehadiran",
         "Preview Lembur",
         "Preview Tim & Status",
+        "Preview Surat Sakit",
     ])
 
     with tab_prev_hadir:
@@ -1475,6 +1476,58 @@ def render_spv_approval_preview(employees_list, records_obj, approvals_dict, all
         tim_rows.sort(key=lambda r: _spv_order_key(r["NIK"], r["Nama"]))
         df_tim = _pd.DataFrame(tim_rows)
         st.dataframe(df_tim, use_container_width=True, hide_index=True)
+
+    with tab_prev_sakit:
+        import base64 as _base64
+
+        nama_map = {}
+        for emp in (employees_list or []):
+            eid = str(emp.get("doc_id") or emp.get("id") or "").strip()
+            nama_map[eid] = str(emp.get("nama") or emp.get("Nama") or emp.get("name") or eid)
+
+        lampiran_sakit = []
+        tanpa_lampiran = []
+
+        for eid, tanggal_records in (records_obj or {}).items():
+            for tgl, rec in (tanggal_records or {}).items():
+                if not isinstance(rec, dict) or rec.get("status") != "Sakit":
+                    continue
+
+                nama = nama_map.get(str(eid), str(eid))
+                b64_surat = rec.get("sick_letter_b64")
+
+                if b64_surat:
+                    lampiran_sakit.append((str(tgl), nama, str(eid), b64_surat))
+                else:
+                    tanpa_lampiran.append((str(tgl), nama))
+
+        lampiran_sakit.sort(key=lambda x: (x[0], x[1]))
+        tanpa_lampiran.sort(key=lambda x: (x[0], x[1]))
+
+        c1, c2 = st.columns(2)
+        c1.metric("Surat Sakit Terlampir", len(lampiran_sakit))
+        c2.metric("Belum Ada Lampiran", len(tanpa_lampiran))
+
+        if tanpa_lampiran:
+            with st.expander(f"⚠️ {len(tanpa_lampiran)} Data Sakit Tanpa Lampiran", expanded=True):
+                for tgl, nama in tanpa_lampiran:
+                    st.warning(f"{nama} — {tgl}")
+
+        if lampiran_sakit:
+            st.caption("Buka setiap data untuk melihat dokumen surat sakit yang diunggah SC.")
+            for idx, (tgl, nama, eid, b64_surat) in enumerate(lampiran_sakit):
+                try:
+                    image_bytes = _base64.b64decode(b64_surat)
+                    with st.expander(f"{nama} — {tgl}", expanded=False):
+                        st.image(
+                            image_bytes,
+                            caption=f"Surat sakit: {nama} | Tanggal: {tgl}",
+                            use_container_width=True
+                        )
+                except Exception as exc:
+                    st.error(f"Gagal menampilkan surat sakit {nama} ({tgl}): {exc}")
+        else:
+            st.info("Belum ada surat sakit dengan lampiran pada periode ini.")
 
     if allow_edit:
         _render_spv_preview_editor(employees_list, records_obj)
