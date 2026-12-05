@@ -2030,7 +2030,7 @@ if role == "Sales Coordinator":
             elif not selected_emp_ids:
                 st.error("Pilih minimal 1 karyawan.")
             else:
-                foto_b64 = img_file_to_b64(foto_lembur)
+                foto_b64 = img_file_to_b64(foto_lembur, max_dim=1100, max_base64_bytes=700 * 1024)
                 tgl_l_str = tgl_lembur.isoformat()
                 for eid in selected_emp_ids:
                     if not approvals_map.get(eid, {}).get("approved", False):
