@@ -1317,23 +1317,45 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
         elif not valid_updates.empty:
             update_text = valid_updates.iloc[-1]
 
-    # Rekap jumlah karyawan yang memiliki kehadiran pada periode ini
+    # Rekap karyawan yang benar-benar hadir pada tanggal update terakhir
     attendance_counts = {"SC": 0, "WSS": 0, "Driver": 0, "TF": 0}
-    if "Jabatan" in df.columns and "Hadir" in df.columns:
-        for _, employee in df.iterrows():
-            hadir_count = pd.to_numeric(employee.get("Hadir", 0), errors="coerce")
-            if pd.isna(hadir_count) or hadir_count <= 0:
-                continue
+    latest_attendance_date = None
 
-            jabatan = str(employee.get("Jabatan") or "").strip().lower()
-            if jabatan == "sc" or "coordinator" in jabatan:
-                attendance_counts["SC"] += 1
-            elif jabatan == "wss" or "wholesale" in jabatan:
-                attendance_counts["WSS"] += 1
-            elif "driver" in jabatan:
-                attendance_counts["Driver"] += 1
-            elif jabatan == "tf" or "task force" in jabatan:
-                attendance_counts["TF"] += 1
+    if "Update Terakhir" in df.columns:
+        update_dates = df["Update Terakhir"].fillna("").astype(str).str.split(
+            " (", n=1, regex=False
+        ).str[0].str.strip()
+        parsed_dates = pd.to_datetime(update_dates, errors="coerce", dayfirst=True)
+        if parsed_dates.notna().any():
+            latest_attendance_date = parsed_dates.max().normalize()
+
+            if "Jabatan" in df.columns:
+                for (_, employee), employee_date in zip(df.iterrows(), parsed_dates):
+                    if pd.isna(employee_date):
+                        continue
+                    if employee_date.normalize() != latest_attendance_date:
+                        continue
+
+                    update_value = str(employee.get("Update Terakhir") or "")
+                    status_parts = update_value.split(" (", 1)
+                    last_status = (
+                        status_parts[1].rstrip(")").strip().lower()
+                        if len(status_parts) > 1 else ""
+                    )
+
+                    # Hanya status Hadir dan Hadir + Lembur yang dihitung
+                    if "hadir" not in last_status:
+                        continue
+
+                    jabatan = str(employee.get("Jabatan") or "").strip().lower()
+                    if jabatan == "sc" or "coordinator" in jabatan:
+                        attendance_counts["SC"] += 1
+                    elif jabatan == "wss" or "wholesale" in jabatan:
+                        attendance_counts["WSS"] += 1
+                    elif "driver" in jabatan:
+                        attendance_counts["Driver"] += 1
+                    elif jabatan == "tf" or "task force" in jabatan:
+                        attendance_counts["TF"] += 1
 
     columns = ["NIK", "Nama", "Hadir", "Lembur (Kali)", "Sakit", "Izin/Cuti", "Alpha", "Libur", "Total Hari"]
 
