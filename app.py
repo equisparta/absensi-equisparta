@@ -190,6 +190,150 @@ def _apply_wismilak_ui_theme():
         unsafe_allow_html=True,
     )
 
+
+# === EQUISPARTA_MOBILE_PREMIUM_UI ===
+st.markdown("""
+<style>
+/* EQUISPARTA MOBILE PREMIUM */
+@media screen and (max-width: 768px) {
+    .stApp {
+        background: linear-gradient(180deg, #FBF5EF 0%, #F7F1EA 100%);
+    }
+
+    [data-testid="stMainBlockContainer"] {
+        padding: 1rem 0.8rem 2rem !important;
+        max-width: 100% !important;
+    }
+
+    [data-testid="stHeader"] {
+        background: rgba(251,245,239,.94);
+    }
+
+    .eq-hero-banner {
+        border-radius: 15px !important;
+        padding: 16px !important;
+        margin-bottom: 14px !important;
+    }
+
+    .eq-hero-content {
+        gap: 10px !important;
+        align-items: center !important;
+    }
+
+    .eq-hero-logo {
+        width: 64px !important;
+        max-height: 52px !important;
+    }
+
+    .eq-hero-title {
+        font-size: 17px !important;
+        line-height: 1.25 !important;
+    }
+
+    .eq-hero-sub {
+        font-size: 11px !important;
+        line-height: 1.4 !important;
+    }
+
+    [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: 10px !important;
+    }
+
+    [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        flex: 1 1 100% !important;
+        min-width: 100% !important;
+        width: 100% !important;
+    }
+
+    [data-testid="stVerticalBlock"] {
+        gap: 0.75rem;
+    }
+
+    [data-testid="stMetric"] {
+        background: linear-gradient(135deg, #FFFDF9, #F8EDE5);
+        border: 1px solid #EBD8CC;
+        border-radius: 15px;
+        padding: 13px 15px;
+        box-shadow: 0 3px 12px rgba(88,12,20,.06);
+    }
+
+    [data-testid="stMetricLabel"] {
+        font-size: 12px !important;
+    }
+
+    [data-testid="stMetricValue"] {
+        font-size: 25px !important;
+        color: #780F20 !important;
+    }
+
+    .stButton > button,
+    .stDownloadButton > button,
+    [data-testid="stFormSubmitButton"] > button {
+        min-height: 46px !important;
+        border-radius: 12px !important;
+        font-weight: 700 !important;
+        width: 100%;
+    }
+
+    .stTextInput input,
+    .stNumberInput input,
+    .stDateInput input,
+    .stSelectbox div[data-baseweb="select"],
+    .stTextArea textarea {
+        min-height: 44px !important;
+        border-radius: 10px !important;
+        font-size: 14px !important;
+    }
+
+    [data-testid="stTabs"] [role="tablist"] {
+        gap: 5px;
+        overflow-x: auto;
+        flex-wrap: nowrap !important;
+    }
+
+    [data-testid="stTabs"] button[role="tab"] {
+        white-space: nowrap !important;
+        font-size: 12px !important;
+        padding: 9px 12px !important;
+    }
+
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #580C14 0%, #3E070D 100%);
+    }
+
+    [data-testid="stSidebar"] > div {
+        padding-top: 1rem;
+    }
+
+    [data-testid="stExpander"] {
+        border: 1px solid #EBD8CC !important;
+        border-radius: 12px !important;
+        background: rgba(255,255,255,.65);
+    }
+
+    h1 { font-size: 1.55rem !important; }
+    h2 { font-size: 1.3rem !important; }
+    h3 { font-size: 1.1rem !important; }
+
+    .eq-login-footer,
+    .eq-branded-footer {
+        padding: 18px 8px 12px !important;
+        margin-top: 24px !important;
+    }
+}
+
+/* Desktop tetap menggunakan layout yang sudah ada */
+</style>
+""", unsafe_allow_html=True)
+# === END_EQUISPARTA_MOBILE_PREMIUM_UI ===
+
 def _render_wismilak_header(title: str = "EQUISPARTA | REKAP ABSENSI & TUNJANGAN TIM", subtitle: str = "Attendance, Overtime & Team Management"):
     _apply_wismilak_ui_theme()
 
@@ -1086,6 +1230,7 @@ def _build_attendance_preview_df(employees_list, records_obj):
             "eid": eid,
             "nik": nik,
             "nama": nama or key,
+            "jabatan": str(e.get("jabatan") or "").strip(),
             "hadir": 0,
             "lembur_kali": 0,
             "sakit": 0,
@@ -1136,6 +1281,7 @@ def _build_attendance_preview_df(employees_list, records_obj):
         rows.append({
             "NIK": m["nik"],
             "Nama": m["nama"],
+            "Jabatan": m["jabatan"],
             "Hadir": m["hadir"],
             "Lembur (Kali)": m["lembur_kali"],
             "Sakit": m["sakit"],
@@ -1158,13 +1304,36 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     df = df_hadir.copy() if df_hadir is not None else pd.DataFrame()
     update_text = "-"
     if "Update Terakhir" in df.columns:
-        update_values = pd.to_datetime(df["Update Terakhir"], errors="coerce")
-        if update_values.notna().any():
-            update_text = update_values.max().strftime("%d %b %Y")
-        else:
-            valid_updates = df["Update Terakhir"].dropna().astype(str)
-            if not valid_updates.empty:
-                update_text = valid_updates.iloc[-1]
+        valid_updates = (
+            df["Update Terakhir"].dropna().astype(str)
+            .str.split(" (", n=1).str[0].str.strip()
+        )
+        valid_updates = valid_updates[
+            ~valid_updates.isin(["", "-", "nan", "None"])
+        ]
+        update_dates = pd.to_datetime(valid_updates, errors="coerce")
+        if update_dates.notna().any():
+            update_text = update_dates.max().strftime("%d-%m-%Y")
+        elif not valid_updates.empty:
+            update_text = valid_updates.iloc[-1]
+
+    # Rekap jumlah karyawan yang memiliki kehadiran pada periode ini
+    attendance_counts = {"SC": 0, "WSS": 0, "Driver": 0, "TF": 0}
+    if "Jabatan" in df.columns and "Hadir" in df.columns:
+        for _, employee in df.iterrows():
+            hadir_count = pd.to_numeric(employee.get("Hadir", 0), errors="coerce")
+            if pd.isna(hadir_count) or hadir_count <= 0:
+                continue
+
+            jabatan = str(employee.get("Jabatan") or "").strip().lower()
+            if jabatan == "sc" or "coordinator" in jabatan:
+                attendance_counts["SC"] += 1
+            elif jabatan == "wss" or "wholesale" in jabatan:
+                attendance_counts["WSS"] += 1
+            elif "driver" in jabatan:
+                attendance_counts["Driver"] += 1
+            elif jabatan == "tf" or "task force" in jabatan:
+                attendance_counts["TF"] += 1
 
     columns = ["NIK", "Nama", "Hadir", "Lembur (Kali)", "Sakit", "Izin/Cuti", "Alpha", "Libur", "Total Hari"]
 
@@ -1218,6 +1387,16 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
               font=title_font, fill=white)
     draw.text((margin, 78), "EQUISPARTA  |  WISMILAK DISTRIBUTION",
               font=subtitle_font, fill=(239, 220, 190))
+
+    # Ringkasan jumlah karyawan hadir berdasarkan jabatan
+    for i, (label, count) in enumerate(attendance_counts.items()):
+        draw.text(
+            (img.width - margin, 13 + i * 29),
+            f"{label} : {count}",
+            font=metric_font,
+            fill=white,
+            anchor="ra"
+        )
 
     if cutoff_dates:
         start = cutoff_dates[0].strftime("%d %b %Y")
