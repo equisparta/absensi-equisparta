@@ -1306,7 +1306,7 @@ def _build_attendance_rekap_png(df_hadir, period_key, cutoff_dates):
     if "Update Terakhir" in df.columns:
         valid_updates = (
             df["Update Terakhir"].dropna().astype(str)
-            .str.split(" (", n=1).str[0].str.strip()
+            .str.split(" (", n=1, regex=False).str[0].str.strip()
         )
         valid_updates = valid_updates[
             ~valid_updates.isin(["", "-", "nan", "None"])
